@@ -24,6 +24,7 @@ const BASIC_SAMPLE: ApiConfig = {
     kick: [true, false, false, false],
     hat: [true, true, true, true],
     snare: [false, false, true, false],
+    tom: Array(4).fill(false),
   },
 };
 
@@ -42,6 +43,7 @@ const SWING_SAMPLE: ApiConfig = {
     kick: [true, false, false, false, false, false, false, false],
     hat: [true, true, true, true, true, true, true, true],
     snare: [false, false, false, false, true, false, false, false],
+    tom: Array(8).fill(false),
   },
 };
 
@@ -54,7 +56,7 @@ const LOOP_SAMPLE: ApiConfig = {
   soundPack: 'defaults',
   volume: 40,
   soundUrls: {
-    beat: 'https://example.com/audio/beat.mp3',
+    tom: '/audio/tom1.mp3',
     user: '/audio/stick.mp3',
   },
   loopMode: true,
@@ -63,6 +65,7 @@ const LOOP_SAMPLE: ApiConfig = {
     kick: [true, false, false, false, false, false, true, false],
     hat: [true, true, true, true, true, true, true, true],
     snare: [false, false, false, false, true, false, false, false],
+    tom: [false, false, false, true, false, false, false, true],
   },
 };
 
@@ -177,6 +180,7 @@ const URL_PARAM_DOCS = [
   { key: 'soundBarUrl', type: 'string', range: 'non-empty URL/path', required: 'no' },
   { key: 'soundBeatUrl', type: 'string', range: 'non-empty URL/path', required: 'no' },
   { key: 'soundHalfUrl', type: 'string', range: 'non-empty URL/path', required: 'no' },
+  { key: 'soundTomUrl', type: 'string', range: 'non-empty URL/path', required: 'no' },
   { key: 'soundSubDivUrl', type: 'string', range: 'non-empty URL/path', required: 'no' },
   { key: 'soundUserUrl', type: 'string', range: 'non-empty URL/path', required: 'no' },
   { key: 'volume', type: 'number', range: '0..100', required: 'no' },
@@ -185,6 +189,7 @@ const URL_PARAM_DOCS = [
   { key: 'loopKick', type: 'bitstring', range: 'one char per step', required: 'no' },
   { key: 'loopHat', type: 'bitstring', range: 'one char per step', required: 'no' },
   { key: 'loopSnare', type: 'bitstring', range: 'one char per step', required: 'no' },
+  { key: 'loopTom', type: 'bitstring', range: 'one char per step', required: 'no' },
 ] as const;
 
 type Status = {
@@ -533,12 +538,12 @@ export default function ApiPage() {
               <li>
                 Loop mode is controlled by <code>loopMode</code>; the pattern lives in{' '}
                 <code>loopPattern</code> or the query params <code>loopKick</code>,{' '}
-                <code>loopHat</code>, and <code>loopSnare</code>.
+                <code>loopHat</code>, <code>loopSnare</code>, and <code>loopTom</code>.
               </li>
               <li>
                 Per-sound overrides live in <code>soundUrls</code>; query params use{' '}
                 <code>soundBarUrl</code>, <code>soundBeatUrl</code>, <code>soundHalfUrl</code>,{' '}
-                <code>soundSubDivUrl</code>, and <code>soundUserUrl</code>.
+                <code>soundTomUrl</code>, <code>soundSubDivUrl</code>, and <code>soundUserUrl</code>.
               </li>
               <li>
                 Use <code>loopRepeats</code> to stop after N full loops; <code>0</code> means loop

@@ -4,7 +4,7 @@
 // is evidence about the questions or context, never a reason to add a phrase rule.
 const origin = process.argv[2] ?? 'http://localhost:5188';
 
-const config = ({ divisions = 2, playSubDivs = true, loopMode = false, snare = [1, 3], ...rest } = {}) => ({
+const config = ({ divisions = 2, playSubDivs = true, loopMode = false, snare = [1, 3], tom = [], ...rest } = {}) => ({
   bpm: 80,
   beats: 4,
   subDivs: divisions,
@@ -16,7 +16,7 @@ const config = ({ divisions = 2, playSubDivs = true, loopMode = false, snare = [
   loopRepeats: 0,
   soundUrls: {},
   loopPattern: Object.fromEntries(
-    Object.entries({ kick: [0, 2], snare, hat: [0, 1, 2, 3] }).map(([lane, hits]) => [
+    Object.entries({ kick: [0, 2], snare, tom, hat: [0, 1, 2, 3] }).map(([lane, hits]) => [
       lane,
       Array.from({ length: 4 * (playSubDivs ? divisions : 1) }, (_, i) =>
         hits.includes(i / (playSubDivs ? divisions : 1)),
@@ -34,6 +34,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // lanes unchanged. `patch`: these fields must be in the patch. `noCall`: nothing runs.
 const cases = [
   // Drum edits
+  { prompt: 'add a tom on beat four', current: config({ loopMode: true }), lane: 'tom', oneOf: [[3]] },
+  { prompt: 'clear the toms', current: config({ loopMode: true, tom: [1, 3] }), lane: 'tom', oneOf: [[]] },
   ...[1, 2, 4].flatMap(divisions =>
     [false, true].map(loopMode => ({
       prompt: 'move the snare from beat 4 to the and of 2',
@@ -110,6 +112,7 @@ const cases = [
     absent: ['loopMode'],
   },
   // Operations
+  { prompt: 'launch a tuner', current: config(), method: 'startTuner' },
   { prompt: 'stop', current: config(), method: 'stop' },
   { prompt: 'clear the drums', current: config({ loopMode: true }), method: 'clearLoopPattern' },
   { prompt: 'what should we have for dinner', current: config(), noCall: true },
@@ -127,7 +130,7 @@ function judge(test, data) {
     const next = { ...test.current, ...patch };
     if (!test.oneOf.some(expected => same(positions(next, test.lane), expected)))
       return `${test.lane} at ${JSON.stringify(positions(next, test.lane))}`;
-    for (const lane of ['kick', 'snare', 'hat'].filter(l => l !== test.lane))
+    for (const lane of Object.keys(test.current.loopPattern).filter(l => l !== test.lane))
       if (!same(positions(next, lane), positions(test.current, lane))) return `${lane} changed`;
   }
   return true;

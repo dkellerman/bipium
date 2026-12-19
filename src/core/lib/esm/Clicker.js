@@ -1,3 +1,5 @@
+/** Fade at the end of each sound, in seconds. */
+const FADE = 0.005;
 export const DEFAULT_SOUNDS = {
     name: 'Beeps',
     bar: 880.0,
@@ -8,48 +10,55 @@ export const DEFAULT_SOUNDS = {
 export class Clicker {
     constructor({ audioContext, volume = 100, sounds = DEFAULT_SOUNDS, resolveScheduledSounds, }) {
         this.sounds = {};
+        this.soundRequest = 0;
         this.audioContext = audioContext;
         this.volume = volume;
-        this.loading = false;
+        // The master volume. Each sound has its own gain (see playSoundAt), so sounds never
+        // change a level another sound is still ringing through.
         this.gainNode = this.audioContext.createGain();
+        this.gainNode.gain.value = volume / 100;
         this.gainNode.connect(this.audioContext.destination);
         this.resolveScheduledSounds = resolveScheduledSounds;
+        // Numeric fallback clicks are available immediately, even while samples load.
+        this.sounds = Object.fromEntries(Object.entries(DEFAULT_SOUNDS).map(([key, value]) => key === 'name' ? [key, value] : [key, [value, 1.0, 0.05]]));
         this.setSounds(sounds);
     }
     async setSounds(sounds) {
-        this.sounds = await this.fetchSounds(sounds);
+        const request = ++this.soundRequest;
+        const loaded = await this.fetchSounds(sounds);
+        if (request === this.soundRequest)
+            this.sounds = loaded;
     }
     async fetchSounds(sounds) {
-        this.loading = true;
+        const loaded = { ...sounds };
         for (const k in sounds) {
             if (k === 'name')
                 continue;
             let sound;
             if (!Array.isArray(sounds[k])) {
                 sound = sounds[k];
-                sounds[k] = [sound, 1.0, 0.05];
+                loaded[k] = [sound, 1.0, 0.05];
             }
             else {
                 sound = sounds[k][0];
+                loaded[k] = [...sounds[k]];
             }
             if (typeof sound === 'string') {
                 const buf = await fetchAudioBuffer(this.audioContext, sound);
-                sounds[k][0] = buf;
+                loaded[k][0] = buf;
             }
         }
-        this.loading = false;
-        return sounds;
+        return loaded;
     }
     setVolume(volume) {
         this.volume = volume;
+        this.gainNode.gain.setValueAtTime(volume / 100, this.audioContext.currentTime);
     }
     setResolveScheduledSounds(resolveScheduledSounds) {
         this.resolveScheduledSounds = resolveScheduledSounds;
     }
     scheduleClickSound({ time, subDiv, beat, beats, ...click }) {
         // console.log('sch click', beat, subDiv, this.volume);
-        if (this.loading)
-            return;
         const resolved = this.resolveScheduledSounds?.({
             time,
             subDiv,
@@ -90,14 +99,23 @@ export class Clicker {
     playSoundAt(sound, time, clickLength, relativeVolume = 1.0) {
         if (this.audioContext?.state === 'suspended')
             this.audioContext.resume();
+        // Its own level, faded out over the last few ms instead of cut off mid-waveform:
+        // either would be heard as a click.
+        const start = Math.max(time, this.audioContext.currentTime);
+        const end = start + clickLength;
+        const level = this.audioContext.createGain();
+        level.gain.setValueAtTime(relativeVolume, start);
+        level.gain.setValueAtTime(relativeVolume, Math.max(start, end - FADE));
+        level.gain.linearRampToValueAtTime(0, end);
+        level.connect(this.gainNode);
         let audioNode;
         if (typeof sound === 'number') {
             // freq
             audioNode = this.audioContext.createOscillator();
-            audioNode.connect(this.gainNode);
+            audioNode.connect(level);
             audioNode.frequency.value = sound;
-            audioNode.start(time);
-            audioNode.stop(time + clickLength);
+            audioNode.start(start);
+            audioNode.stop(end);
         }
         else {
             // buffer
@@ -108,10 +126,10 @@ export class Clicker {
             catch (e) {
                 console.error(e);
             }
-            audioNode.connect(this.gainNode);
-            audioNode.start(time, 0, clickLength);
+            audioNode.connect(level);
+            audioNode.start(start, 0, clickLength);
         }
-        this.gainNode.gain.setValueAtTime((this.volume * relativeVolume) / 100, time);
+        audioNode.onended = () => level.disconnect();
         return audioNode;
     }
     click(t = 0) {

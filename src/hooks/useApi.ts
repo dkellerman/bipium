@@ -3,6 +3,7 @@ import { tunerControls } from '@/lib/tuner-store';
 import { AudioContext } from 'standardized-audio-context';
 import {
   API_DEFAULT_CONFIG,
+  cloneLoopPattern,
   Clicker,
   createRuntimeApi,
   installWindowBpm,
@@ -38,11 +39,7 @@ export function useApi(onConfigChange?: (config: ApiConfig) => void) {
     configRef.current = {
       ...next,
       soundUrls: { ...next.soundUrls },
-      loopPattern: {
-        kick: [...next.loopPattern.kick],
-        hat: [...next.loopPattern.hat],
-        snare: [...next.loopPattern.snare],
-      },
+      loopPattern: cloneLoopPattern(next.loopPattern),
     };
     const clicker = clickerRef.current;
     const metronome = metronomeRef.current;
@@ -73,11 +70,7 @@ export function useApi(onConfigChange?: (config: ApiConfig) => void) {
     onConfigChangeRef.current?.({
       ...next,
       soundUrls: { ...next.soundUrls },
-      loopPattern: {
-        kick: [...next.loopPattern.kick],
-        hat: [...next.loopPattern.hat],
-        snare: [...next.loopPattern.snare],
-      },
+      loopPattern: cloneLoopPattern(next.loopPattern),
     });
   }
 

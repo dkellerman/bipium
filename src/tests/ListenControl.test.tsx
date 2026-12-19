@@ -1,6 +1,7 @@
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { tunerStore } from '../lib/tuner-store';
 import { ListenControl } from '../components/ListenControl';
 import { API_DEFAULT_CONFIG } from '../core/api';
 vi.mock('../lib/grok-recognition', () => ({
@@ -273,6 +274,19 @@ describe('listening controls', () => {
       (fetcher.mock.calls as unknown as [string, RequestInit][])[1][1].body as string,
     );
     expect(request.recentTurns).toEqual([]);
+  });
+  it('opens the tuner on the voice mic before any string rings', async () => {
+    api.startTuner = () => tunerStore.open(api.isStarted);
+    vi.stubGlobal('fetch', async () =>
+      Response.json({ call: { method: 'startTuner', args: [] }, message: 'Tuner open.' }),
+    );
+    await click('Listen');
+    await act(async () => FakeSpeech.latest.phrase('open the tuner'));
+    expect(tunerStore.state()).toMatchObject({ showing: true, listening: true });
+    expect(api.setConfig).not.toHaveBeenCalled();
+    expect(api.start).not.toHaveBeenCalled();
+    await click('Close tuner');
+    expect(tunerStore.showing()).toBeNull();
   });
   it.each(['clearLoopPattern', 'resetToDefaults'])(
     'executes %s without starting playback',

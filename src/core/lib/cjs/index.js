@@ -16,20 +16,20 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DRUM_LOOP_LANES = exports.Visualizer = exports.DEFAULT_SOUNDS = exports.Clicker = exports.Metronome = void 0;
 exports.createMetronome = createMetronome;
-const Metronome_1 = require("./Metronome");
-const Clicker_1 = require("./Clicker");
+const Metronome_js_1 = require("./Metronome.js");
+const Clicker_js_1 = require("./Clicker.js");
 // utility method for creating a default metronome/clicker setup
 function createMetronome(mOpts, clickerOpts = {}, audioContext = new AudioContext()) {
-    const clicker = new Clicker_1.Clicker(Object.assign({ audioContext }, clickerOpts));
-    return new Metronome_1.Metronome(Object.assign({ timerFn: () => audioContext.currentTime, clicker }, mOpts));
+    const clicker = new Clicker_js_1.Clicker(Object.assign({ audioContext }, clickerOpts));
+    return new Metronome_js_1.Metronome(Object.assign({ timerFn: () => audioContext.currentTime, clicker }, mOpts));
 }
-var Metronome_2 = require("./Metronome");
-Object.defineProperty(exports, "Metronome", { enumerable: true, get: function () { return Metronome_2.Metronome; } });
-var Clicker_2 = require("./Clicker");
-Object.defineProperty(exports, "Clicker", { enumerable: true, get: function () { return Clicker_2.Clicker; } });
-Object.defineProperty(exports, "DEFAULT_SOUNDS", { enumerable: true, get: function () { return Clicker_2.DEFAULT_SOUNDS; } });
-var Visualizer_1 = require("./Visualizer");
-Object.defineProperty(exports, "Visualizer", { enumerable: true, get: function () { return Visualizer_1.Visualizer; } });
-var types_1 = require("./types");
-Object.defineProperty(exports, "DRUM_LOOP_LANES", { enumerable: true, get: function () { return types_1.DRUM_LOOP_LANES; } });
-__exportStar(require("./api"), exports);
+var Metronome_js_2 = require("./Metronome.js");
+Object.defineProperty(exports, "Metronome", { enumerable: true, get: function () { return Metronome_js_2.Metronome; } });
+var Clicker_js_2 = require("./Clicker.js");
+Object.defineProperty(exports, "Clicker", { enumerable: true, get: function () { return Clicker_js_2.Clicker; } });
+Object.defineProperty(exports, "DEFAULT_SOUNDS", { enumerable: true, get: function () { return Clicker_js_2.DEFAULT_SOUNDS; } });
+var Visualizer_js_1 = require("./Visualizer.js");
+Object.defineProperty(exports, "Visualizer", { enumerable: true, get: function () { return Visualizer_js_1.Visualizer; } });
+var types_js_1 = require("./types.js");
+Object.defineProperty(exports, "DRUM_LOOP_LANES", { enumerable: true, get: function () { return types_js_1.DRUM_LOOP_LANES; } });
+__exportStar(require("./api.js"), exports);

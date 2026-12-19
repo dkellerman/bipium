@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Clicker, DEFAULT_SOUNDS } from '@/core/index';
+import { API_SOUND_SLOTS, Clicker, DEFAULT_SOUNDS } from '@/core/index';
 import type { SoundPack } from '@/core/index';
 import type { SoundSpec } from '@/core/types';
-import type { ApiSoundSlot, ApiSoundUrls, ClickerHookOptions, SoundPacks } from '@/types';
+import type { ApiSoundUrls, ClickerHookOptions, SoundPacks } from '@/types';
 
 export const SOUND_PACKS: SoundPacks = {
   defaults: {
@@ -14,12 +14,13 @@ export const SOUND_PACKS: SoundPacks = {
     bar: ['/audio/kick1.mp3', 1.0, 0.5],
     beat: ['/audio/hihat1.mp3', 1.0, 0.25],
     half: ['/audio/snare1.mp3', 1.0, 0.25],
+    tom: ['/audio/tom1.mp3', 1.0, 0.52],
     subDiv: ['/audio/hihat2.mp3', 0.7, 0.15],
     user: ['/audio/stick.mp3', 1.0, 0.25],
   },
 };
 
-export const API_SOUND_SLOTS: ApiSoundSlot[] = ['bar', 'beat', 'half', 'subDiv', 'user'];
+export { API_SOUND_SLOTS };
 
 function cloneSoundSpec(sound: SoundSpec | string | undefined) {
   return Array.isArray(sound) ? ([...sound] as SoundSpec) : sound;
@@ -51,6 +52,7 @@ export function buildConfiguredSoundPack(
     nextPack[slot] = [url, 1.0, 0.05];
   });
 
+  if (!forceDrumkit) delete nextPack.tom;
   return nextPack;
 }
 

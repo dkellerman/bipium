@@ -94,6 +94,7 @@ function readBody(body) {
 }
 
 const SIMPLE = {
+  startTuner: { call: { method: 'startTuner', args: [] }, message: 'Tuner open. Pluck a string.' },
   stop: { call: { method: 'stop', args: [] }, message: 'Stopped.' },
   stopListening: { call: null, listening: 'stop', message: 'Listening stopped.' },
   clear: { call: { method: 'clearLoopPattern', args: [] }, message: 'Drum grid cleared.' },

@@ -1,4 +1,4 @@
-import { AudioNode, Click, FinalSoundSpec, ScheduledAudio, Sound, SoundPack } from './types';
+import { AudioNode, Click, FinalSoundSpec, ScheduledAudio, Sound, SoundPack } from './types.js';
 
 /** Fade at the end of each sound, in seconds. */
 const FADE = 0.005;

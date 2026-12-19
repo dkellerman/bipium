@@ -8,6 +8,7 @@ import { AudioContext } from 'standardized-audio-context';
 import { Drum, Eraser, Settings } from 'lucide-react';
 import {
   API_DEFAULT_CONFIG,
+  cloneLoopPattern,
   DRUM_LOOP_LANES,
   createEmptyDrumLoopPattern,
   createRuntimeApi,
@@ -74,14 +75,6 @@ const validSwing = (value: NumberInput, fallback = 0) => {
 
 const buildSha = import.meta.env.VITE_VERCEL_GIT_COMMIT_SHA || '';
 type VisualizerMode = 'default' | 'drumLoop';
-
-function cloneLoopPattern(pattern: DrumLoopPattern): DrumLoopPattern {
-  return {
-    kick: [...pattern.kick],
-    hat: [...pattern.hat],
-    snare: [...pattern.snare],
-  };
-}
 
 function getLoopTimingFromConfig(
   config: Pick<ApiConfig, 'beats' | 'subDivs' | 'playSubDivs' | 'swing'>,
@@ -193,8 +186,10 @@ function App() {
     seedDrumLoopPattern(loopTiming),
   );
   const [drumPatternDirty, setDrumPatternDirty] = useState(false);
-  const visualizerWidth = Math.max(272, Math.min(450, viewportWidth - 30));
-  const visualizerHeight = 124;
+  const isRenderedDrumLoop = renderedVisualizerMode === 'drumLoop';
+  const frameInset = isRenderedDrumLoop ? 3 : 7; // border and padding on each side
+  const visualizerWidth = Math.max(272, Math.min(480, viewportWidth) - 16 - 2 * frameInset);
+  const visualizerHeight = 138 - 2 * frameInset;
   const drumLoopHorizontalLines = useMemo(
     () =>
       DRUM_LOOP_LANES.slice(1).map(
@@ -658,7 +653,6 @@ function App() {
       updateBPM,
     ],
   );
-  const isRenderedDrumLoop = renderedVisualizerMode === 'drumLoop';
   const floatingVisualizerButtonClass = cn(
     'absolute z-30 size-8 rounded-full border shadow-md',
     'border-emerald-500 bg-white dark:bg-slate-800 text-black dark:text-white hover:bg-white dark:hover:bg-slate-800 hover:text-black dark:hover:text-white',
@@ -705,7 +699,7 @@ function App() {
             className={cn('my-2 w-[calc(100%-16px)]', index > 0 && '-mt-px')}
             key={`v-${index}`}
           >
-            <CardContent className="p-1.5">
+            <CardContent className="p-0" style={{ padding: frameInset - 1 }}>
               <div
                 className={cn('relative flex w-full justify-center leading-none')}
                 style={{ width: visualizerWidth, height: visualizerHeight }}
@@ -716,7 +710,8 @@ function App() {
                   size="icon"
                   className={cn(
                     floatingVisualizerButtonClass,
-                    'right-0 top-0 translate-x-1/4 -translate-y-1/4',
+                    'translate-x-1/4 -translate-y-1/4',
+                    isRenderedDrumLoop ? 'right-1 top-1' : 'right-0 top-0',
                   )}
                   title={
                     renderedVisualizerMode === 'drumLoop'
@@ -742,7 +737,7 @@ function App() {
                     size="icon"
                     className={cn(
                       floatingVisualizerButtonClass,
-                      'bottom-0 right-0 translate-x-1/4 translate-y-1/4',
+                      'bottom-1 right-1 translate-x-1/4 translate-y-3/4',
                     )}
                     title="Clear drum loop"
                     aria-label="Clear drum loop"
@@ -752,7 +747,7 @@ function App() {
                     <Eraser className="size-5" />
                   </Button>
                 ) : null}
-                <div className="h-full w-full overflow-hidden rounded-sm bg-black">
+                <div className="h-full w-full overflow-hidden bg-black">
                   <DefaultVisualizer
                     id={id}
                     metronome={metronome}

@@ -132,6 +132,7 @@ describe('shared Pixi lifecycle', () => {
       kick: [true, false, false, false],
       hat: [true, true, true, true],
       snare: [false, false, true, false],
+      tom: [false, false, false, true],
     };
     const toggle = vi.fn();
     const render = async (width: number, height: number, drums: boolean) =>
@@ -143,7 +144,7 @@ describe('shared Pixi lifecycle', () => {
             height={height}
             drumLoopPattern={drums ? pattern : undefined}
             onToggleDrumStep={toggle}
-            horizontalLines={drums ? [height / 3, (height * 2) / 3] : []}
+            horizontalLines={drums ? [height / 4, height / 2, (3 * height) / 4] : []}
           />,
         ),
       );
@@ -172,8 +173,8 @@ describe('shared Pixi lifecycle', () => {
     expect(pixi.mounts).toBe(1);
     expect(pixi.unmounts).toBe(0);
     expect(pixi.overlays.at(-1).pattern).toBe(pattern);
-    pixi.overlays.at(-1).onToggleStep('snare', 3);
-    expect(toggle).toHaveBeenCalledWith('snare', 3);
+    pixi.overlays.at(-1).onToggleStep('tom', 3);
+    expect(toggle).toHaveBeenCalledWith('tom', 3);
     // Late async renderer initialization must use the latest dimensions.
     const resize = vi.fn();
     pixi.init?.({ renderer: { resize } });

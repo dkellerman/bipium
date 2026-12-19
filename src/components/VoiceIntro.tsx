@@ -23,10 +23,13 @@ const SECTIONS: { title: string; note?: string; say: string[] }[] = [
   },
   {
     title: 'Tune a guitar',
-    note: 'With the metronome stopped, pluck an open string or strum all six and let them ring. A tuner pops up.',
-    say: [],
+    note: 'With the metronome stopped, ask for the tuner or let an open string ring.',
+    say: ['open the tuner'],
   },
-  { title: 'Drum parts', say: ['snare on 2 and 4', 'hi-hat on every eighth', 'clear the drums'] },
+  {
+    title: 'Drum parts',
+    say: ['snare on 2 and 4', 'hi-hat on every eighth', 'tom on 4', 'clear the drums'],
+  },
   { title: 'Control', say: ['start', 'stop', 'reset', 'stop listening'] },
 ];
 

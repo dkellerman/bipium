@@ -57,7 +57,7 @@ All parameters are optional. Any defined argument is validated and applied befor
 - `window.bpm.getTunerState()` returns what the tuner shows, or showed last.
 - `window.bpm.stopTuner()` closes it and stops its microphone.
 
-The tuner hears open strings: one plucked string, a few, or a strum of all six. It closes after 45 s with no string ringing, and when the metronome starts. Voice mode opens it on its own when it hears open strings.
+The tuner hears open strings: one plucked string, a few, or a strum of all six. It closes after 45 s with no string ringing, and when the metronome starts. In voice mode, ask to open the tuner or let an open string ring to open it automatically.
 
 ```ts
 {
@@ -102,6 +102,7 @@ Bipium uses `zod` for runtime validation.
     bar?: string;
     beat?: string;
     half?: string;
+    tom?: string;
     subDiv?: string;
     user?: string;
   };
@@ -111,8 +112,17 @@ Bipium uses `zod` for runtime validation.
     kick: boolean[];
     hat: boolean[];
     snare: boolean[];
+    tom: boolean[];
   };
 }
+```
+
+Use `loopPattern.tom` to place mid-tom hits and `soundUrls.tom` to override the sample in drum mode. Older patterns with just kick, hat and snare load with an empty tom row. For example, this adds a tom to the last step without changing the other rows.
+
+```js
+const pattern = window.bpm.getLoopPattern();
+pattern.tom[pattern.tom.length - 1] = true;
+window.bpm.setConfig({ loopMode: true, loopPattern: pattern });
 ```
 
 Swing guidance for AI/tooling:
@@ -147,6 +157,7 @@ Bipium also supports URL-driven config via query params:
 - `soundBarUrl`
 - `soundBeatUrl`
 - `soundHalfUrl`
+- `soundTomUrl`
 - `soundSubDivUrl`
 - `soundUserUrl`
 - `volume`
@@ -155,8 +166,9 @@ Bipium also supports URL-driven config via query params:
 - `loopKick`
 - `loopHat`
 - `loopSnare`
+- `loopTom`
 
-`loopKick`, `loopHat`, and `loopSnare` are binary strings where each character is one step in the loop grid.
+`loopKick`, `loopHat`, `loopSnare`, and `loopTom` are binary strings where each character is one step in the loop grid.
 
 ## Discovery
 

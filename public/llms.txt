@@ -29,10 +29,10 @@ Machine-readable guidance for autonomous agents.
 - "A little swing" usually means below `33`
 - `volume`: 0..100
 - `soundPack`: use one of `window.bpm.getSoundPacks()`
-- `soundUrls`: optional per-sound URL overrides for `bar`, `beat`, `half`, `subDiv`, and `user`
+- `soundUrls`: optional per-sound URL overrides for `bar`, `beat`, `half`, `tom`, `subDiv`, and `user`
 - `loopMode`: boolean
 - `loopRepeats`: integer, `0` means loop forever
-- `loopPattern`: object with `kick`, `hat`, `snare` boolean arrays sized to the active grid
+- `loopPattern`: object with `kick`, `hat`, `snare`, `tom` boolean arrays sized to the active grid
 
 ## Loop Controls
 
@@ -53,8 +53,8 @@ Machine-readable guidance for autonomous agents.
 ## URL Support
 
 Bipium configs are URL-compatible. Use `window.bpm.toQuery(config)` for export and `window.bpm.applyQuery(query)` for import.
-Loop patterns round-trip through `loopMode`, `loopRepeats`, `loopKick`, `loopHat`, and `loopSnare`.
-Sound overrides round-trip through `soundBarUrl`, `soundBeatUrl`, `soundHalfUrl`, `soundSubDivUrl`, and `soundUserUrl`.
+Loop patterns round-trip through `loopMode`, `loopRepeats`, `loopKick`, `loopHat`, `loopSnare`, and `loopTom`.
+Sound overrides round-trip through `soundBarUrl`, `soundBeatUrl`, `soundHalfUrl`, `soundTomUrl`, `soundSubDivUrl`, and `soundUserUrl`.
 
 ## Schema Introspection
 

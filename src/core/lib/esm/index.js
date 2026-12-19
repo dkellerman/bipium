@@ -1,5 +1,5 @@
-import { Metronome } from './Metronome';
-import { Clicker } from './Clicker';
+import { Metronome } from './Metronome.js';
+import { Clicker } from './Clicker.js';
 // utility method for creating a default metronome/clicker setup
 export function createMetronome(mOpts, clickerOpts = {}, audioContext = new AudioContext()) {
     const clicker = new Clicker({ audioContext, ...clickerOpts });
@@ -9,8 +9,8 @@ export function createMetronome(mOpts, clickerOpts = {}, audioContext = new Audi
         ...mOpts,
     });
 }
-export { Metronome } from './Metronome';
-export { Clicker, DEFAULT_SOUNDS } from './Clicker';
-export { Visualizer } from './Visualizer';
-export { DRUM_LOOP_LANES } from './types';
-export * from './api';
+export { Metronome } from './Metronome.js';
+export { Clicker, DEFAULT_SOUNDS } from './Clicker.js';
+export { Visualizer } from './Visualizer.js';
+export { DRUM_LOOP_LANES } from './types.js';
+export * from './api.js';

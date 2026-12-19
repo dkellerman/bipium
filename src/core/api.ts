@@ -1,6 +1,7 @@
+/// <reference types="webmcp-types" preserve="true" />
 import qs from 'query-string';
 import { z } from 'zod';
-import { registerBipiumWebMcp } from './webmcp';
+import { registerBipiumWebMcp } from './webmcp.js';
 import {
   DRUM_LOOP_LANES,
   type Click,
@@ -9,7 +10,7 @@ import {
   type FinalSoundSpec,
   type SoundPack,
   type SoundSpec,
-} from './types';
+} from './types.js';
 
 export const API_VERSION = 1;
 export const BIPIUM_API_VERSION = API_VERSION;
@@ -22,7 +23,7 @@ export const API_DISCOVERY = {
 } as const;
 export const BIPIUM_API_DISCOVERY = API_DISCOVERY;
 
-export type ApiSoundSlot = 'bar' | 'beat' | 'half' | 'subDiv' | 'user';
+export type ApiSoundSlot = keyof typeof SOUND_URL_QUERY_KEYS;
 export type ApiSoundUrls = Partial<Record<ApiSoundSlot, string>>;
 
 export interface ApiConfig {
@@ -38,6 +39,12 @@ export interface ApiConfig {
   soundUrls: ApiSoundUrls;
   loopPattern: DrumLoopPattern;
 }
+
+// Keep accepting links and API clients that predate the tom lane.
+export type DrumLoopInput = Omit<DrumLoopPattern, 'tom'> & { tom?: boolean[] };
+export type ApiConfigPatch = Partial<Omit<ApiConfig, 'loopPattern'>> & {
+  loopPattern?: DrumLoopInput;
+};
 
 export interface ApiSchemaJson {
   config: unknown;
@@ -111,18 +118,18 @@ export interface RuntimeApi {
   getLoopRepeats(): number;
   getSoundUrls(): ApiSoundUrls;
   getConfig(): ApiConfig;
-  setConfig(partial: Partial<ApiConfig>): ApiConfig;
+  setConfig(partial: ApiConfigPatch): ApiConfig;
   getLoopPattern(): DrumLoopPattern;
   setLoopMode(enabled: boolean): ApiConfig;
   setLoopRepeats(repeats: number): ApiConfig;
   setSoundUrls(soundUrls: ApiSoundUrls): ApiConfig;
-  setLoopPattern(pattern: DrumLoopPattern): ApiConfig;
+  setLoopPattern(pattern: DrumLoopInput): ApiConfig;
   resetLoopPattern(): ApiConfig;
   clearLoopPattern(): ApiConfig;
   resetToDefaults(): ApiConfig;
   validateConfig(input: unknown): ValidationResult;
   fromQuery(query?: string): ApiConfig;
-  toQuery(config?: Partial<ApiConfig>): string;
+  toQuery(config?: ApiConfigPatch): string;
   applyQuery(query?: string): ApiConfig;
   tap(): void;
   getSoundPacks(): string[];
@@ -152,17 +159,18 @@ export function createEmptyDrumLoopPattern(timing: DrumLoopTiming): DrumLoopPatt
     kick: createLane(stepCount),
     hat: createLane(stepCount),
     snare: createLane(stepCount),
+    tom: createLane(stepCount),
   };
 }
 
-export type DrumLoopPositions = Record<keyof DrumLoopPattern, number[]>;
+export type DrumLoopPositions = { [K in keyof DrumLoopInput]: number[] };
 
 /** Fit exact musical positions without rounding hits or consulting an interpreter. */
 export function fitDrumLoopGrid(
   config: Pick<ApiConfig, 'beats' | 'subDivs' | 'playSubDivs'>,
   positions: DrumLoopPositions,
 ): Pick<ApiConfig, 'subDivs' | 'playSubDivs' | 'loopPattern'> {
-  const all = DRUM_LOOP_LANES.flatMap(lane => positions[lane]);
+  const all = DRUM_LOOP_LANES.flatMap(lane => positions[lane] ?? []);
   if (all.some(p => !Number.isFinite(p) || p < 0 || p >= config.beats)) {
     throw new Error('Drum positions must be within the bar.');
   }
@@ -178,7 +186,7 @@ export function fitDrumLoopGrid(
     swing: 0,
   });
   for (const lane of DRUM_LOOP_LANES) {
-    for (const position of positions[lane])
+    for (const position of positions[lane] ?? [])
       loopPattern[lane][Math.round(position * divisions)] = true;
   }
   return { subDivs: playSubDivs ? divisions : config.subDivs, playSubDivs, loopPattern };
@@ -241,7 +249,7 @@ export function seedDrumLoopPattern(timing: DrumLoopTiming): DrumLoopPattern {
 }
 
 export function remapDrumLoopPattern(
-  pattern: DrumLoopPattern,
+  pattern: DrumLoopInput,
   fromTiming: DrumLoopTiming,
   toTiming: DrumLoopTiming,
 ): DrumLoopPattern {
@@ -250,7 +258,7 @@ export function remapDrumLoopPattern(
   const toPositions = getStepPositions(toTiming);
 
   DRUM_LOOP_LANES.forEach(lane => {
-    pattern[lane].forEach((active, index) => {
+    pattern[lane]?.forEach((active, index) => {
       if (!active) return;
       const targetIndex = nearestIndex(fromPositions[index] ?? 0, toPositions);
       next[lane][targetIndex] = true;
@@ -268,7 +276,7 @@ function toFinalSoundSpec(soundSpec?: SoundSpec): FinalSoundSpec | null {
 
 export function resolveDrumLoopSounds(
   click: Pick<Click, 'beat' | 'subDiv' | 'subDivs'>,
-  pattern: DrumLoopPattern,
+  pattern: DrumLoopInput,
   sounds: SoundPack,
 ): FinalSoundSpec[] {
   const stepIndex = getStepIndex(click);
@@ -282,6 +290,11 @@ export function resolveDrumLoopSounds(
   if (pattern.snare[stepIndex]) {
     const snareSound = toFinalSoundSpec(sounds.half || sounds.beat);
     if (snareSound) resolved.push(snareSound);
+  }
+
+  if (pattern.tom?.[stepIndex]) {
+    const tomSound = toFinalSoundSpec(sounds.tom);
+    if (tomSound) resolved.push(tomSound);
   }
 
   if (pattern.hat[stepIndex]) {
@@ -303,11 +316,12 @@ function getLoopTiming(config: Pick<ApiConfig, 'beats' | 'subDivs' | 'playSubDiv
   } satisfies DrumLoopTiming;
 }
 
-function cloneLoopPattern(pattern: DrumLoopPattern): DrumLoopPattern {
+export function cloneLoopPattern(pattern: DrumLoopPattern): DrumLoopPattern {
   return {
     kick: [...pattern.kick],
     hat: [...pattern.hat],
     snare: [...pattern.snare],
+    tom: [...pattern.tom],
   };
 }
 
@@ -403,13 +417,29 @@ function createLoopRepeatsSchema() {
 }
 
 function createLoopPatternSchema() {
-  return z
+  const pattern = z
     .object({
       kick: z.array(z.boolean()),
       hat: z.array(z.boolean()),
       snare: z.array(z.boolean()),
+      tom: z.array(z.boolean()),
     })
     .strict();
+
+  // Saved three-lane patterns predate the tom. Use the incoming grid length
+  // so a more detailed pattern can still be fitted to the player's grid.
+  return z.preprocess(value => {
+    if (
+      value &&
+      typeof value === 'object' &&
+      !('tom' in value) &&
+      'kick' in value &&
+      Array.isArray(value.kick)
+    ) {
+      return { ...value, tom: createLane(value.kick.length) };
+    }
+    return value;
+  }, pattern);
 }
 
 function createSoundUrlsSchema() {
@@ -418,6 +448,7 @@ function createSoundUrlsSchema() {
       bar: z.string().min(1).optional(),
       beat: z.string().min(1).optional(),
       half: z.string().min(1).optional(),
+      tom: z.string().min(1).optional(),
       subDiv: z.string().min(1).optional(),
       user: z.string().min(1).optional(),
     })
@@ -428,9 +459,11 @@ const SOUND_URL_QUERY_KEYS = {
   bar: 'soundBarUrl',
   beat: 'soundBeatUrl',
   half: 'soundHalfUrl',
+  tom: 'soundTomUrl',
   subDiv: 'soundSubDivUrl',
   user: 'soundUserUrl',
-} satisfies Record<ApiSoundSlot, string>;
+} as const;
+export const API_SOUND_SLOTS = Object.keys(SOUND_URL_QUERY_KEYS) as ApiSoundSlot[];
 
 function validateLoopPatternLength(config: Pick<ApiConfig, 'beats' | 'subDivs' | 'playSubDivs'>) {
   return config.beats * (config.playSubDivs ? config.subDivs : 1);
@@ -451,7 +484,7 @@ function decodeLoopLane(value: unknown) {
 function parseSoundUrlsFromQuery(parsed: ReturnType<typeof qs.parse>) {
   const soundUrls: ApiSoundUrls = {};
 
-  (Object.keys(SOUND_URL_QUERY_KEYS) as ApiSoundSlot[]).forEach(slot => {
+  API_SOUND_SLOTS.forEach(slot => {
     const key = SOUND_URL_QUERY_KEYS[slot];
     if (!Object.prototype.hasOwnProperty.call(parsed, key)) return;
     const value = firstValue(parsed[key]);
@@ -472,6 +505,7 @@ function parseLoopPatternFromQuery(
     kick: 'loopKick',
     hat: 'loopHat',
     snare: 'loopSnare',
+    tom: 'loopTom',
   } satisfies Record<keyof DrumLoopPattern, string>;
 
   const laneValues = DRUM_LOOP_LANES.map(lane => {
@@ -493,6 +527,10 @@ function parseLoopPatternFromQuery(
     pattern[lane] = value;
   });
 
+  // A complete legacy link must also clear toms from the previous loop.
+  if (parsed.loopKick && parsed.loopHat && parsed.loopSnare && !parsed.loopTom) {
+    pattern.tom = createLane(pattern.kick.length);
+  }
   return pattern;
 }
 
@@ -637,7 +675,7 @@ export function fromQuery(
   schemas: ReturnType<typeof createSchemas>,
 ): ApiConfig {
   const raw = typeof query === 'string' ? query : window.location.search;
-  const queryString = raw.includes('://') ? new URL(raw).search : raw;
+  const queryString = /^https?:\/\//i.test(raw) ? new URL(raw).search : raw;
   const parsed = qs.parse(queryString.startsWith('?') ? queryString : `?${queryString}`);
 
   const patch: Record<string, unknown> = {};
@@ -694,7 +732,7 @@ export function toQuery(config: ApiConfig): string {
     params.soundPack = config.soundPack;
   }
 
-  (Object.keys(SOUND_URL_QUERY_KEYS) as ApiSoundSlot[]).forEach(slot => {
+  API_SOUND_SLOTS.forEach(slot => {
     const value = config.soundUrls[slot];
     if (value) {
       params[SOUND_URL_QUERY_KEYS[slot]] = value;
@@ -706,6 +744,7 @@ export function toQuery(config: ApiConfig): string {
     params.loopKick = encodeLoopLane(config.loopPattern.kick);
     params.loopHat = encodeLoopLane(config.loopPattern.hat);
     params.loopSnare = encodeLoopLane(config.loopPattern.snare);
+    params.loopTom = encodeLoopLane(config.loopPattern.tom);
   }
 
   if (config.loopRepeats > 0) {

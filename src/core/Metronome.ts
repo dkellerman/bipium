@@ -1,5 +1,5 @@
-import { Clicker } from './Clicker';
-import { Click } from './types';
+import { Clicker } from './Clicker.js';
+import { Click } from './types.js';
 
 export interface MetronomeOptions {
   timerFn: () => number;

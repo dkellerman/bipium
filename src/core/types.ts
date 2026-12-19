@@ -4,7 +4,7 @@ export type FinalSoundSpec = [Sound, number, number];
 
 export type SoundSpec = string | number | FinalSoundSpec;
 
-export const DRUM_LOOP_LANES = ['kick', 'hat', 'snare'] as const;
+export const DRUM_LOOP_LANES = ['kick', 'hat', 'snare', 'tom'] as const;
 
 export type DrumLoopLane = (typeof DRUM_LOOP_LANES)[number];
 

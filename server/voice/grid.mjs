@@ -1,6 +1,7 @@
 // Drum grid arithmetic shared by the main and drum requests.
 // Positions are in beats from the start of the bar (0 = beat 1, 1.5 = the & of 2).
-export const LANES = ['kick', 'snare', 'hat'];
+import { DRUM_LOOP_LANES as LANES } from '../../src/core/types.ts';
+export { LANES };
 const EPSILON = 1e-6;
 
 export const audibleDivisions = config => (config.playSubDivs ? config.subDivs : 1);
@@ -19,7 +20,7 @@ export function positionsOf(config) {
 export function stylePositions(style, beats) {
   return Object.fromEntries(
     LANES.map(lane => {
-      const own = style.pattern[lane].map(step => step / 4);
+      const own = (style.pattern[lane] ?? []).map(step => step / 4);
       const positions = [];
       for (let beat = 0; beat < beats; beat++) {
         const source = beat % style.beats;

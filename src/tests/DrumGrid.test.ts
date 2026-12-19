@@ -5,6 +5,7 @@ const schemas = createSchemas(new Set(['drumkit', 'defaults']));
 const pattern = (divisions: number, snare: number[]) => ({
   kick: Array.from({ length: 4 * divisions }, (_, i) => i === 0),
   hat: Array.from({ length: 4 * divisions }, (_, i) => i % divisions === 0),
+  tom: Array(4 * divisions).fill(false),
   snare: Array.from({ length: 4 * divisions }, (_, i) => snare.includes(i / divisions)),
 });
 describe('deterministic minimal drum grid', () => {
@@ -39,7 +40,7 @@ describe('deterministic minimal drum grid', () => {
   it('preserves triplets when fitting an eighth-note position', () => {
     const grid = core.fitDrumLoopGrid(
       { ...API_DEFAULT_CONFIG, subDivs: 3 },
-      { kick: [0, 1 / 3], hat: [0, 1, 2, 3], snare: [1.5] },
+      { kick: [0, 1 / 3], hat: [0, 1, 2, 3], snare: [1.5], tom: [] },
     );
     expect(grid.subDivs).toBe(6);
     expect(grid.loopPattern.kick[2]).toBe(true);
@@ -49,7 +50,7 @@ describe('deterministic minimal drum grid', () => {
     expect(() =>
       core.fitDrumLoopGrid(
         { ...API_DEFAULT_CONFIG, subDivs: 7 },
-        { kick: [1 / 7], hat: [], snare: [1.5] },
+        { kick: [1 / 7], hat: [], snare: [1.5], tom: [] },
       ),
     ).toThrow(/supported grid/);
   });

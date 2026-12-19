@@ -10,7 +10,7 @@ import {
   type DrumLoopPattern,
   type DrumLoopTiming,
 } from '@/core/index';
-import { SOUND_PACKS } from '@/hooks';
+import { SOUND_PACKS, buildConfiguredSoundPack } from '@/hooks';
 
 function createPattern(
   timing: DrumLoopTiming,
@@ -34,6 +34,27 @@ describe('drum loop helpers', () => {
     expect(pattern.kick).toEqual([true, false, false, false]);
     expect(pattern.snare).toEqual([false, false, true, false]);
     expect(pattern.hat).toEqual([true, true, true, true]);
+  });
+
+  it('starts with silent toms and layers a selected tom over the other hits', () => {
+    const pattern = seedDrumLoopPattern({ beats: 4, subDivs: 1, swing: 0 });
+    expect(pattern.tom).toEqual([false, false, false, false]);
+    pattern.tom[2] = true;
+    const kit = SOUND_PACKS.drumkit;
+    expect(resolveDrumLoopSounds({ beat: 3, subDiv: 1, subDivs: 1 }, pattern, kit)).toEqual([
+      kit.half,
+      kit.tom,
+      kit.beat,
+    ]);
+  });
+
+  it('uses the custom tom sample for drum loops, leaving normal clicks alone', () => {
+    const urls = { tom: '/custom.wav' };
+    const kit = buildConfiguredSoundPack('defaults', urls, true);
+    expect(kit.tom).toEqual(['/custom.wav', 1, 0.52]);
+    expect(kit.half).toEqual(SOUND_PACKS.drumkit.half);
+    expect(buildConfiguredSoundPack('defaults', urls).tom).toBeUndefined();
+    expect(SOUND_PACKS.drumkit.tom).toEqual(['/audio/tom1.mp3', 1, 0.52]);
   });
 
   it('seeds subdivided loop with hats on every step', () => {
@@ -186,9 +207,11 @@ describe('Clicker multi-hit scheduling', () => {
     });
     await clicker.setSounds(DEFAULT_SOUNDS);
     const gain = vi.spyOn(clicker.gainNode.gain, 'setValueAtTime');
+    expect(clicker.gainNode.gain.value).toBeCloseTo(0.4);
     for (const time of [0, 1]) {
       clicker.scheduleClickSound({ bar: 1, beat: 1, beats: 4, subDiv: 1, subDivs: 1, time });
-      expect(gain).toHaveBeenLastCalledWith(0.4, time);
+      expect(gain).not.toHaveBeenCalled();
+      expect(clicker.gainNode.gain.value).toBeCloseTo(0.4);
     }
     expect(clicker.volume).toBe(40);
   });

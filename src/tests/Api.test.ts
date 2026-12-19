@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   API_DEFAULT_CONFIG,
+  cloneLoopPattern,
   createRuntimeApi,
   createSchemas,
   fromQuery,
@@ -11,14 +12,6 @@ import {
   type DrumLoopPattern,
 } from '@/core/index';
 import type { ApiConfig } from '@/types';
-
-function cloneLoopPattern(pattern: DrumLoopPattern): DrumLoopPattern {
-  return {
-    kick: [...pattern.kick],
-    hat: [...pattern.hat],
-    snare: [...pattern.snare],
-  };
-}
 
 function createConfig(overrides: Partial<ApiConfig> = {}): ApiConfig {
   return {
@@ -39,6 +32,7 @@ describe('browser api loop support', () => {
         kick: [true, false, false, false],
         hat: [true, true, true, true],
         snare: [false, false, true, false],
+        tom: [false, false, false, true],
       },
     });
 
@@ -47,6 +41,7 @@ describe('browser api loop support', () => {
     expect(next.loopPattern.kick).toEqual([true, false]);
     expect(next.loopPattern.hat).toEqual([true, true]);
     expect(next.loopPattern.snare).toEqual([false, true]);
+    expect(next.loopPattern.tom).toEqual([false, true]);
   });
 
   it('round-trips loop mode and pattern through query params', () => {
@@ -57,6 +52,7 @@ describe('browser api loop support', () => {
       soundUrls: {
         beat: 'https://example.com/beat.mp3',
         user: '/audio/custom-stick.mp3',
+        tom: 'https://example.com/tom.wav?take=2&kit=1',
       },
       loopMode: true,
       loopRepeats: 3,
@@ -64,16 +60,44 @@ describe('browser api loop support', () => {
         kick: [true, false, false, false, false, false, true, false],
         hat: [true, true, true, true, true, true, true, true],
         snare: [false, false, false, false, true, false, false, false],
+        tom: [false, false, false, true, false, false, false, true],
       },
     });
 
-    const next = fromQuery(API_DEFAULT_CONFIG, toQuery(config), schemas);
+    const query = toQuery(config);
+    expect(query).toContain('loopTom=00010001');
+    expect(query).toContain('soundTomUrl=');
+    const next = fromQuery(API_DEFAULT_CONFIG, query, schemas);
 
     expect(next.loopMode).toBe(true);
     expect(next.loopRepeats).toBe(3);
     expect(next.soundUrls).toEqual(config.soundUrls);
     expect(next.loopPattern).toEqual(config.loopPattern);
     expect(next.subDivs).toBe(2);
+  });
+
+  it('accepts a tom URL in a query or full link and validates the sound override', () => {
+    const query = '?soundTomUrl=https://example.com/tom.wav&loopTom=0010&loopMode=true';
+    for (const link of [query, 'https://www.bipium.com/' + query]) {
+      const result = fromQuery(API_DEFAULT_CONFIG, link, schemas);
+      expect(result.soundUrls.tom).toBe('https://example.com/tom.wav');
+      expect(result.loopPattern.tom).toEqual([false, false, true, false]);
+    }
+    expect(() => fromQuery(API_DEFAULT_CONFIG, '?soundTomUrl=', schemas)).toThrow();
+    expect(() => mergeConfig(API_DEFAULT_CONFIG, { soundUrls: { tom: '' } }, schemas)).toThrow();
+  });
+
+  it('loads legacy patterns and links without carrying over tom hits', () => {
+    const base = createConfig({ loopMode: true });
+    base.loopPattern.tom[0] = true;
+    const { tom, ...legacy } = base.loopPattern;
+    expect(mergeConfig(base, { loopPattern: legacy }, schemas).loopPattern.tom).toEqual(
+      Array(4).fill(false),
+    );
+    const query = '?loopKick=1000&loopHat=1111&loopSnare=0010';
+    expect(fromQuery(base, query, schemas).loopPattern.tom).toEqual(Array(4).fill(false));
+    expect(() => fromQuery(base, query + '&loopTom=1', schemas)).toThrow(/tom/);
+    expect(base.loopPattern.tom).toEqual([true, false, false, false]);
   });
 
   it('opens the tuner only while stopped, and reports none without one', async () => {
@@ -128,10 +152,15 @@ describe('browser api loop support', () => {
     runtime.setSoundUrls({ beat: 'https://example.com/beat.mp3' });
     expect(runtime.getSoundUrls()).toEqual({ beat: 'https://example.com/beat.mp3' });
 
+    runtime.setSoundUrls({ tom: '/audio/my-tom.wav' });
+    expect(runtime.getSoundUrls().tom).toBe('/audio/my-tom.wav');
+    expect(runtime.toQuery()).toContain('soundTomUrl=');
+
     const pattern: DrumLoopPattern = {
       kick: [true, false, false, false],
       hat: [true, true, true, true],
       snare: [false, false, true, false],
+      tom: [false, false, false, true],
     };
     runtime.setLoopPattern(pattern);
     expect(runtime.getLoopPattern()).toEqual(pattern);
@@ -182,6 +211,7 @@ describe('browser api loop support', () => {
         kick: Array(6).fill(false),
         hat: Array(6).fill(false),
         snare: Array(6).fill(false),
+        tom: Array(6).fill(false),
       },
     });
     expect(playing).toBe(true);

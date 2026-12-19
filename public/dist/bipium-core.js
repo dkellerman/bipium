@@ -985,7 +985,7 @@
       return "ontime";
     }
   }
-  const DRUM_LOOP_LANES = ["kick", "hat", "snare"];
+  const DRUM_LOOP_LANES = ["kick", "hat", "snare", "tom"];
   const token = "%[a-f0-9]{2}";
   const singleMatcher = new RegExp("(" + token + ")|([^%]+?)", "gi");
   const multiMatcher = new RegExp("(" + token + ")+", "gi");
@@ -6019,7 +6019,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       {
         name: "set_bipium_sound_urls",
         title: "Set Bipium sound URLs",
-        description: "Override Bipium audio files for individual click and subdivision slots.",
+        description: "Override individual click, subdivision, and drum sounds, including the tom.",
         inputSchema: {
           type: "object",
           properties: { soundUrls: schemaProperty(runtime2.schemaJson.configPatch, "soundUrls") },
@@ -6035,7 +6035,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       {
         name: "set_bipium_loop_pattern",
         title: "Set Bipium loop pattern",
-        description: "Replace the kick, hat, and snare step arrays used by Bipium drum-loop mode.",
+        description: "Replace the kick, hat, snare, and tom step arrays used by Bipium drum-loop mode.",
         inputSchema: {
           type: "object",
           properties: { pattern: schemaProperty(runtime2.schemaJson.configPatch, "loopPattern") },
@@ -6067,7 +6067,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       {
         name: "clear_bipium_loop_pattern",
         title: "Clear Bipium drum grid",
-        description: "Remove every kick, hat, and snare hit while preserving timing, mode, and playback state.",
+        description: "Remove every kick, hat, snare, and tom hit while preserving timing, mode, and playback state.",
         inputSchema: EMPTY_INPUT_SCHEMA,
         execute: async () => JSON.stringify({ config: runtime2.clearLoopPattern() })
       },
@@ -6214,11 +6214,12 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     return {
       kick: createLane(stepCount),
       hat: createLane(stepCount),
-      snare: createLane(stepCount)
+      snare: createLane(stepCount),
+      tom: createLane(stepCount)
     };
   }
   function fitDrumLoopGrid(config2, positions) {
-    const all = DRUM_LOOP_LANES.flatMap((lane) => positions[lane]);
+    const all = DRUM_LOOP_LANES.flatMap((lane) => positions[lane] ?? []);
     if (all.some((p) => !Number.isFinite(p) || p < 0 || p >= config2.beats)) {
       throw new Error("Drum positions must be within the bar.");
     }
@@ -6232,7 +6233,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       subDivs: divisions
     });
     for (const lane of DRUM_LOOP_LANES) {
-      for (const position of positions[lane])
+      for (const position of positions[lane] ?? [])
         loopPattern[lane][Math.round(position * divisions)] = true;
     }
     return { subDivs: playSubDivs ? divisions : config2.subDivs, playSubDivs, loopPattern };
@@ -6285,7 +6286,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const fromPositions = getStepPositions(fromTiming);
     const toPositions = getStepPositions(toTiming);
     DRUM_LOOP_LANES.forEach((lane) => {
-      pattern[lane].forEach((active, index) => {
+      pattern[lane]?.forEach((active, index) => {
         if (!active) return;
         const targetIndex = nearestIndex(fromPositions[index] ?? 0, toPositions);
         next[lane][targetIndex] = true;
@@ -6309,6 +6310,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       const snareSound = toFinalSoundSpec(sounds.half || sounds.beat);
       if (snareSound) resolved.push(snareSound);
     }
+    if (pattern.tom?.[stepIndex]) {
+      const tomSound = toFinalSoundSpec(sounds.tom);
+      if (tomSound) resolved.push(tomSound);
+    }
     if (pattern.hat[stepIndex]) {
       const isBeat = isBeatAlignedStep(stepIndex, click.subDivs);
       const hatSound = toFinalSoundSpec(
@@ -6329,7 +6334,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     return {
       kick: [...pattern.kick],
       hat: [...pattern.hat],
-      snare: [...pattern.snare]
+      snare: [...pattern.snare],
+      tom: [...pattern.tom]
     };
   }
   function cloneApiConfig(config2) {
@@ -6405,17 +6411,25 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     return numberFieldSchema("loopRepeats", 0, 128, true);
   }
   function createLoopPatternSchema() {
-    return object({
+    const pattern = object({
       kick: array(boolean()),
       hat: array(boolean()),
-      snare: array(boolean())
+      snare: array(boolean()),
+      tom: array(boolean())
     }).strict();
+    return preprocess((value) => {
+      if (value && typeof value === "object" && !("tom" in value) && "kick" in value && Array.isArray(value.kick)) {
+        return { ...value, tom: createLane(value.kick.length) };
+      }
+      return value;
+    }, pattern);
   }
   function createSoundUrlsSchema() {
     return object({
       bar: string().min(1).optional(),
       beat: string().min(1).optional(),
       half: string().min(1).optional(),
+      tom: string().min(1).optional(),
       subDiv: string().min(1).optional(),
       user: string().min(1).optional()
     }).strict();
@@ -6424,9 +6438,11 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     bar: "soundBarUrl",
     beat: "soundBeatUrl",
     half: "soundHalfUrl",
+    tom: "soundTomUrl",
     subDiv: "soundSubDivUrl",
     user: "soundUserUrl"
   };
+  const API_SOUND_SLOTS = Object.keys(SOUND_URL_QUERY_KEYS);
   function validateLoopPatternLength(config2) {
     return config2.beats * (config2.playSubDivs ? config2.subDivs : 1);
   }
@@ -6442,7 +6458,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   }
   function parseSoundUrlsFromQuery(parsed) {
     const soundUrls = {};
-    Object.keys(SOUND_URL_QUERY_KEYS).forEach((slot) => {
+    API_SOUND_SLOTS.forEach((slot) => {
       const key = SOUND_URL_QUERY_KEYS[slot];
       if (!Object.prototype.hasOwnProperty.call(parsed, key)) return;
       const value = firstValue(parsed[key]);
@@ -6457,7 +6473,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const loopLaneQueryKeys = {
       kick: "loopKick",
       hat: "loopHat",
-      snare: "loopSnare"
+      snare: "loopSnare",
+      tom: "loopTom"
     };
     const laneValues = DRUM_LOOP_LANES.map((lane) => {
       const key = loopLaneQueryKeys[lane];
@@ -6475,6 +6492,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       }
       pattern[lane] = value;
     });
+    if (parsed.loopKick && parsed.loopHat && parsed.loopSnare && !parsed.loopTom) {
+      pattern.tom = createLane(pattern.kick.length);
+    }
     return pattern;
   }
   function formatZodError(error) {
@@ -6577,7 +6597,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   }
   function fromQuery(base, query, schemas) {
     const raw = typeof query === "string" ? query : window.location.search;
-    const queryString$1 = raw.includes("://") ? new URL(raw).search : raw;
+    const queryString$1 = /^https?:\/\//i.test(raw) ? new URL(raw).search : raw;
     const parsed = queryString.parse(queryString$1.startsWith("?") ? queryString$1 : `?${queryString$1}`);
     const patch = {};
     if (Object.prototype.hasOwnProperty.call(parsed, "bpm")) patch.bpm = firstValue(parsed.bpm);
@@ -6626,7 +6646,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     if (config2.soundPack !== "defaults") {
       params.soundPack = config2.soundPack;
     }
-    Object.keys(SOUND_URL_QUERY_KEYS).forEach((slot) => {
+    API_SOUND_SLOTS.forEach((slot) => {
       const value = config2.soundUrls[slot];
       if (value) {
         params[SOUND_URL_QUERY_KEYS[slot]] = value;
@@ -6637,6 +6657,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       params.loopKick = encodeLoopLane(config2.loopPattern.kick);
       params.loopHat = encodeLoopLane(config2.loopPattern.hat);
       params.loopSnare = encodeLoopLane(config2.loopPattern.snare);
+      params.loopTom = encodeLoopLane(config2.loopPattern.tom);
     }
     if (config2.loopRepeats > 0) {
       params.loopRepeats = Number(config2.loopRepeats);
@@ -6819,6 +6840,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   }
   exports.API_DEFAULT_CONFIG = API_DEFAULT_CONFIG;
   exports.API_DISCOVERY = API_DISCOVERY;
+  exports.API_SOUND_SLOTS = API_SOUND_SLOTS;
   exports.API_VERSION = API_VERSION;
   exports.BIPIUM_API_DEFAULT_CONFIG = BIPIUM_API_DEFAULT_CONFIG;
   exports.BIPIUM_API_DISCOVERY = BIPIUM_API_DISCOVERY;
@@ -6828,6 +6850,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   exports.DRUM_LOOP_LANES = DRUM_LOOP_LANES;
   exports.Metronome = Metronome;
   exports.Visualizer = Visualizer;
+  exports.cloneLoopPattern = cloneLoopPattern;
   exports.createBipiumRuntimeApi = createBipiumRuntimeApi;
   exports.createBipiumSchemas = createBipiumSchemas;
   exports.createEmptyDrumLoopPattern = createEmptyDrumLoopPattern;

@@ -17,7 +17,7 @@ type VoiceResult = {
   prompt: string;
   message: string;
   call: {
-    method: 'setConfig' | 'stop' | 'clearLoopPattern' | 'resetToDefaults';
+    method: 'setConfig' | 'startTuner' | 'stop' | 'clearLoopPattern' | 'resetToDefaults';
     args: ApiConfig[];
   } | null;
   playback?: string;
@@ -122,7 +122,7 @@ export function ListenControl({ variant = 'classic' }: { variant?: 'classic' | '
     generation = useRef(0),
     controller = useRef<AbortController | null>(null),
     queue = useRef(Promise.resolve());
-  // The guitar tuner: shown when voice mode hears open strings, or opened through the API.
+  // The guitar tuner: opened by ringing strings, voice command or the API.
   const tuner = useSyncExternalStore(tunerStore.subscribe, tunerStore.showing);
   useEffect(() => {
     if (sr.current) sr.current.showingTuner = !!tuner;
@@ -251,6 +251,7 @@ export function ListenControl({ variant = 'classic' }: { variant?: 'classic' | '
               api.start();
             }
           } else if (result.call?.method === 'stop') api.stop();
+          else if (result.call?.method === 'startTuner') await api.startTuner();
           else if (result.call?.method === 'clearLoopPattern')
             flushSync(() => api.clearLoopPattern());
           else if (result.call?.method === 'resetToDefaults')

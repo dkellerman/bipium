@@ -78,6 +78,16 @@ const tempo = (h, t, o) => ({ tempo: 'exact', tempo_hundreds: h, tempo_tens: t, 
 afterEach(() => vi.unstubAllGlobals());
 
 describe('main request', () => {
+  it('opens the tuner only on a confident tuner decision, ignoring beat options', async () => {
+    const requests = stubJev({ action: 'startTuner', ...tempo('1', '2', '0') });
+    const result = await say('anything');
+    expect(requests[0].questions.action.criteria).toHaveProperty('startTuner');
+    expect(result.call).toEqual({ method: 'startTuner', args: [] });
+    expect(result.playback).toBeUndefined();
+    stubJev({ action: ['startTuner', 0.4] });
+    expect((await say('launch the tuner')).call).toBeNull();
+  });
+
   it('keeps every question a choice within Jev limits', () => {
     const request = buildMainRequest({
       prompt: 'anything',
@@ -272,6 +282,13 @@ describe('drum edits', () => {
     expect(patch.loopPattern.kick).toEqual([true, false, false, false]);
   });
 
+  it('applies a Jev-selected tom hit to a three-lane pattern', async () => {
+    stubJev({ action: 'drumEdit' }, { tom_4_add: 'Add tom on & of 4' });
+    const patch = (await say('edit', backbeat)).call.args[0];
+    expect(patch.loopPattern.tom).toEqual([false, false, false, false, false, false, false, true]);
+    expect(patch.loopPattern.snare).toEqual([false, false, true, false, false, false, true, false]);
+  });
+
   it('places an off-beat hit on a quarter-note grid', async () => {
     stubJev({ action: 'drumEdit' }, { kick_2_add: 'Add kick on & of 2' });
     const patch = (await say('kick on the and of two', drumConfig)).call.args[0];
@@ -285,6 +302,7 @@ describe('drum edits', () => {
       kick: Array(96).fill(true),
       hat: Array(96).fill(false),
       snare: Array(96).fill(false),
+      tom: Array(96).fill(false),
     };
     const { request } = buildDrumRequest({
       prompt: 'x',

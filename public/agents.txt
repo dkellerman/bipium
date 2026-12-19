@@ -17,7 +17,8 @@ Loop helpers:
 - `window.bpm.setLoopRepeats(n)` where `0` means forever
 - `window.bpm.setSoundUrls({ beat: "...", bar: "..." })`
 - `window.bpm.getSoundUrls()`
-- `window.bpm.setLoopPattern(pattern)`
+- `window.bpm.setLoopPattern(pattern)` takes `kick`, `hat`, `snare`, and `tom` boolean arrays.
+- `loopTom` holds the tom steps in links. Use `soundUrls.tom` or `soundTomUrl` to override its sound.
 - `window.bpm.resetLoopPattern()`
 - `window.bpm.getLoopPattern()`
 

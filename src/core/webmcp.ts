@@ -1,4 +1,4 @@
-import type { ApiConfig, RuntimeApi } from './api';
+import type { ApiConfig, RuntimeApi } from './api.js';
 
 type RegistrationTarget = Pick<WebMCP.ModelContext, 'registerTool'>;
 
@@ -175,7 +175,7 @@ export function registerBipiumWebMcp(runtime: RuntimeApi, context?: Registration
     {
       name: 'set_bipium_sound_urls',
       title: 'Set Bipium sound URLs',
-      description: 'Override Bipium audio files for individual click and subdivision slots.',
+      description: 'Override individual click, subdivision, and drum sounds, including the tom.',
       inputSchema: {
         type: 'object',
         properties: { soundUrls: schemaProperty(runtime.schemaJson.configPatch, 'soundUrls') },
@@ -193,7 +193,7 @@ export function registerBipiumWebMcp(runtime: RuntimeApi, context?: Registration
     {
       name: 'set_bipium_loop_pattern',
       title: 'Set Bipium loop pattern',
-      description: 'Replace the kick, hat, and snare step arrays used by Bipium drum-loop mode.',
+      description: 'Replace the kick, hat, snare, and tom step arrays used by Bipium drum-loop mode.',
       inputSchema: {
         type: 'object',
         properties: { pattern: schemaProperty(runtime.schemaJson.configPatch, 'loopPattern') },
@@ -230,7 +230,7 @@ export function registerBipiumWebMcp(runtime: RuntimeApi, context?: Registration
       name: 'clear_bipium_loop_pattern',
       title: 'Clear Bipium drum grid',
       description:
-        'Remove every kick, hat, and snare hit while preserving timing, mode, and playback state.',
+        'Remove every kick, hat, snare, and tom hit while preserving timing, mode, and playback state.',
       inputSchema: EMPTY_INPUT_SCHEMA,
       execute: async () => JSON.stringify({ config: runtime.clearLoopPattern() }),
     },

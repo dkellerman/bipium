@@ -61,13 +61,14 @@ export function buildMainRequest({
       {
         play: 'Start or change the beat: tempo, meter or time signature, beats per bar, subdivisions, feel, volume, sounds, mode, a style or groove (naming one alone is enough), or just play',
         drumEdit:
-          'Change specific drum hits: add, remove or move kick, snare or hat hits, including follow-ups such as "and on four too". Only for named drum hits; tempo, meter, time signature, beats or subdivisions are play, and this switches the player into custom drum mode',
+          'Change specific drum hits: add, remove or move kick, snare, hat or tom hits, including follow-ups such as "and on four too". Only for named drum hits; tempo, meter, time signature, beats or subdivisions are play, and this switches the player into custom drum mode',
         ...(hasCountOff
           ? {
               countOff:
                 'The user performed a spoken count-in, counting beats or subdivisions aloud ("one, two, three, four", "one and two and", "one trip let two trip let", "one e and a two e and a"), to set the tempo. A count-in needs more than two numbers; two numbers alone, or a time signature named by its numbers ("three four"), are not a count-in',
             }
           : {}),
+        startTuner: 'Open the guitar tuner to tune an instrument',
         stop: 'Stop or pause playback',
         stopListening: 'Stop listening to the microphone, leaving playback alone',
         clear: 'Clear all drum hits',
@@ -78,11 +79,11 @@ export function buildMainRequest({
       },
     ),
     mode: choice(
-      'Should the player switch between regular mode and custom drum mode? Asking for a beat, groove, feel or style (a funk beat, a rock groove, bossa nova) is regular mode: choose keep. Choose drums only for an explicit drum loop, drum machine or custom drum pattern, or for specific kick, snare or hat placements.',
+      'Should the player switch between regular mode and custom drum mode? Asking for a beat, groove, feel or style (a funk beat, a rock groove, bossa nova) is regular mode: choose keep. Choose drums only for an explicit drum loop, drum machine or custom drum pattern, or for specific kick, snare, hat or tom placements.',
       {
         keep: 'Stay in the current mode; includes ordinary requests for a beat, groove or style',
         drums:
-          'Custom drum mode: an explicit drum loop, drum machine or custom pattern, or specific kick/snare/hat placements',
+          'Custom drum mode: an explicit drum loop, drum machine or custom pattern, or specific kick/snare/hat/tom placements',
         click:
           'Regular mode: the user explicitly asks to leave drum mode, or for a plain click or regular metronome',
       },

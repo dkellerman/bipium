@@ -20,6 +20,10 @@ const laneMeta = {
     label: 'Snare',
     shortLabel: 'S',
   },
+  tom: {
+    label: 'Tom',
+    shortLabel: 'T',
+  },
 } satisfies Record<
   DrumLoopLane,
   {

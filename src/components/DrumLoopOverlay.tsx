@@ -23,6 +23,7 @@ const DRUM_LANE_STYLES = {
   kick: { color: 0x34d399, alpha: 0.28 },
   hat: { color: 0x38bdf8, alpha: 0.28 },
   snare: { color: 0xfbbf24, alpha: 0.28 },
+  tom: { color: 0xc084fc, alpha: 0.32 },
 } satisfies Record<DrumLoopLane, { color: number; alpha: number }>;
 
 extend({ Graphics });

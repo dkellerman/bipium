@@ -93,11 +93,11 @@ export function BPMControls() {
 
   return (
     <div className="contents *:mx-[18px] *:self-stretch">
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-1 pt-4! *:first:justify-self-start *:last:justify-self-end">
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 max-[420px]:gap-1 max-[420px]:px-0 px-1 pt-4! *:first:justify-self-start *:last:justify-self-end">
         <Button
           type="button"
           variant="outline"
-          className="h-[46px] w-24 rounded-full p-0 text-2xl pointer-fine:text-xl"
+          className="h-[46px] w-24 max-[380px]:w-20 rounded-full p-0 text-2xl pointer-fine:text-xl"
           title="Tap tempo"
           aria-label="Tap tempo"
           onClick={() => handleTap()}
@@ -119,8 +119,8 @@ export function BPMControls() {
               defaultValue={bpm}
               size={5}
               className={cn(
-                'h-10 w-[140px] border-b border-dotted border-slate-500 dark:border-slate-400 bg-transparent px-1',
-                'text-center text-4xl leading-none outline-none pointer-fine:text-3xl',
+                'h-10 w-[140px] max-[420px]:w-[30vw] border-b border-dotted border-slate-500 dark:border-slate-400 bg-transparent px-1',
+                'text-center text-4xl max-[420px]:text-[6.5vw] leading-none outline-none pointer-fine:text-3xl',
               )}
               onBlur={event => {
                 const target = event.target as HTMLInputElement;
@@ -140,7 +140,7 @@ export function BPMControls() {
               type="button"
               className={cn(
                 'whitespace-nowrap border-b border-dotted border-slate-500 dark:border-slate-400',
-                'text-4xl leading-none pointer-fine:text-3xl',
+                'text-4xl max-[420px]:text-[6.5vw] leading-none pointer-fine:text-3xl',
               )}
               onClick={() => {
                 setEditingBPM(true);
@@ -167,7 +167,7 @@ export function BPMControls() {
           decrementLabel="Decrease BPM"
           // Tap and this pair are both 96px wide, so the readout is centered between them (Tap
           // is a pill as tall as these buttons).
-          buttonClassName="size-[46px] p-2 sm:size-[46px]"
+          buttonClassName="size-[46px] max-[380px]:size-[38px] p-2 sm:size-[46px]"
         />
       </div>
 
@@ -182,7 +182,7 @@ export function BPMControls() {
             setBpm(validBpm(value));
           }}
           labelRotation={-60}
-          tickClassName="text-px-19 sm:text-px-18"
+          tickClassName="text-px-19 max-[400px]:text-[4.5vw] sm:text-px-18"
           ticks={[50, 80, 100, 120, 140, 160, 180, 200, 220, 240, bpmMax]}
         />
       </div>

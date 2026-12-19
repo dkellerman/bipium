@@ -85,7 +85,7 @@ export const Range = ({
                 <span className="absolute left-1/2 -top-px h-[16px] w-px -translate-x-1/2 bg-slate-500 dark:bg-slate-400" />
                 <span
                   className={cn(
-                    'absolute left-1/2 inline-block whitespace-nowrap border-b border-dotted border-slate-400 dark:border-slate-500',
+                    'absolute left-1/2 inline-block whitespace-nowrap underline decoration-1 decoration-dotted decoration-slate-400 underline-offset-2 dark:decoration-slate-500',
                     compactTicks ? 'top-[8px]' : 'top-[11px]',
                   )}
                   style={

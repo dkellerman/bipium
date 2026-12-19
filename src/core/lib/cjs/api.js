@@ -1,13 +1,24 @@
 "use strict";
+var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
+    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
+    return new (P || (P = Promise))(function (resolve, reject) {
+        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
+        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
+        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
+        step((generator = generator.apply(thisArg, _arguments || [])).next());
+    });
+};
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.createBipiumRuntimeApi = exports.createBipiumSchemas = exports.BIPIUM_API_DEFAULT_CONFIG = exports.API_DEFAULT_CONFIG = exports.BIPIUM_API_DISCOVERY = exports.API_DISCOVERY = exports.BIPIUM_API_VERSION = exports.API_VERSION = void 0;
+exports.createBipiumRuntimeApi = exports.createBipiumSchemas = exports.API_SOUND_SLOTS = exports.BIPIUM_API_DEFAULT_CONFIG = exports.API_DEFAULT_CONFIG = exports.BIPIUM_API_DISCOVERY = exports.API_DISCOVERY = exports.BIPIUM_API_VERSION = exports.API_VERSION = void 0;
 exports.createEmptyDrumLoopPattern = createEmptyDrumLoopPattern;
+exports.fitDrumLoopGrid = fitDrumLoopGrid;
 exports.seedDrumLoopPattern = seedDrumLoopPattern;
 exports.remapDrumLoopPattern = remapDrumLoopPattern;
 exports.resolveDrumLoopSounds = resolveDrumLoopSounds;
+exports.cloneLoopPattern = cloneLoopPattern;
 exports.createSchemas = createSchemas;
 exports.mergeConfig = mergeConfig;
 exports.validateConfig = validateConfig;
@@ -15,18 +26,29 @@ exports.fromQuery = fromQuery;
 exports.toQuery = toQuery;
 exports.createRuntimeApi = createRuntimeApi;
 exports.installWindowBpm = installWindowBpm;
+/// <reference types="webmcp-types" preserve="true" />
 const query_string_1 = __importDefault(require("query-string"));
 const zod_1 = require("zod");
-const types_1 = require("./types");
+const webmcp_js_1 = require("./webmcp.js");
+const types_js_1 = require("./types.js");
 exports.API_VERSION = 1;
 exports.BIPIUM_API_VERSION = exports.API_VERSION;
 exports.API_DISCOVERY = {
-    ui: '/api',
+    ui: '/apidocs',
     markdown: '/api.md',
     llms: '/llms.txt',
     agents: '/agents.txt',
 };
 exports.BIPIUM_API_DISCOVERY = exports.API_DISCOVERY;
+const UNAVAILABLE_TUNER = {
+    available: false,
+    showing: false,
+    listening: false,
+    tuning: null,
+    tuningConfirmed: false,
+    wholeGuitarCents: null,
+    strings: [],
+};
 function createLane(stepCount) {
     return Array.from({ length: stepCount }, () => false);
 }
@@ -39,9 +61,34 @@ function createEmptyDrumLoopPattern(timing) {
         kick: createLane(stepCount),
         hat: createLane(stepCount),
         snare: createLane(stepCount),
+        tom: createLane(stepCount),
     };
 }
-function getStepIndex({ beat, subDiv, subDivs, }) {
+/** Fit exact musical positions without rounding hits or consulting an interpreter. */
+function fitDrumLoopGrid(config, positions) {
+    var _a;
+    const all = types_js_1.DRUM_LOOP_LANES.flatMap(lane => { var _a; return (_a = positions[lane]) !== null && _a !== void 0 ? _a : []; });
+    if (all.some(p => !Number.isFinite(p) || p < 0 || p >= config.beats)) {
+        throw new Error('Drum positions must be within the bar.');
+    }
+    const active = config.playSubDivs ? config.subDivs : 1;
+    const fits = (divisions) => all.every(p => Math.abs(p * divisions - Math.round(p * divisions)) < 1e-6);
+    const divisions = Array.from({ length: 8 }, (_, i) => i + 1).find(n => n >= active && fits(n));
+    if (!divisions)
+        throw new Error('Those positions cannot share a supported grid.');
+    const playSubDivs = config.playSubDivs || divisions > 1;
+    const loopPattern = createEmptyDrumLoopPattern({
+        beats: config.beats,
+        subDivs: divisions,
+        swing: 0,
+    });
+    for (const lane of types_js_1.DRUM_LOOP_LANES) {
+        for (const position of (_a = positions[lane]) !== null && _a !== void 0 ? _a : [])
+            loopPattern[lane][Math.round(position * divisions)] = true;
+    }
+    return { subDivs: playSubDivs ? divisions : config.subDivs, playSubDivs, loopPattern };
+}
+function getStepIndex({ beat, subDiv, subDivs }) {
     return (beat - 1) * subDivs + (subDiv - 1);
 }
 function isBeatAlignedStep(stepIndex, subDivs) {
@@ -88,8 +135,9 @@ function remapDrumLoopPattern(pattern, fromTiming, toTiming) {
     const next = createEmptyDrumLoopPattern(toTiming);
     const fromPositions = getStepPositions(fromTiming);
     const toPositions = getStepPositions(toTiming);
-    types_1.DRUM_LOOP_LANES.forEach(lane => {
-        pattern[lane].forEach((active, index) => {
+    types_js_1.DRUM_LOOP_LANES.forEach(lane => {
+        var _a;
+        (_a = pattern[lane]) === null || _a === void 0 ? void 0 : _a.forEach((active, index) => {
             var _a;
             if (!active)
                 return;
@@ -107,6 +155,7 @@ function toFinalSoundSpec(soundSpec) {
     return [soundSpec, 1.0, 0.05];
 }
 function resolveDrumLoopSounds(click, pattern, sounds) {
+    var _a;
     const stepIndex = getStepIndex(click);
     const resolved = [];
     if (pattern.kick[stepIndex]) {
@@ -118,6 +167,11 @@ function resolveDrumLoopSounds(click, pattern, sounds) {
         const snareSound = toFinalSoundSpec(sounds.half || sounds.beat);
         if (snareSound)
             resolved.push(snareSound);
+    }
+    if ((_a = pattern.tom) === null || _a === void 0 ? void 0 : _a[stepIndex]) {
+        const tomSound = toFinalSoundSpec(sounds.tom);
+        if (tomSound)
+            resolved.push(tomSound);
     }
     if (pattern.hat[stepIndex]) {
         const isBeat = isBeatAlignedStep(stepIndex, click.subDivs);
@@ -139,6 +193,7 @@ function cloneLoopPattern(pattern) {
         kick: [...pattern.kick],
         hat: [...pattern.hat],
         snare: [...pattern.snare],
+        tom: [...pattern.tom],
     };
 }
 function cloneApiConfig(config) {
@@ -225,13 +280,26 @@ function createLoopRepeatsSchema() {
     return numberFieldSchema('loopRepeats', 0, 128, true);
 }
 function createLoopPatternSchema() {
-    return zod_1.z
+    const pattern = zod_1.z
         .object({
         kick: zod_1.z.array(zod_1.z.boolean()),
         hat: zod_1.z.array(zod_1.z.boolean()),
         snare: zod_1.z.array(zod_1.z.boolean()),
+        tom: zod_1.z.array(zod_1.z.boolean()),
     })
         .strict();
+    // Saved three-lane patterns predate the tom. Use the incoming grid length
+    // so a more detailed pattern can still be fitted to the player's grid.
+    return zod_1.z.preprocess(value => {
+        if (value &&
+            typeof value === 'object' &&
+            !('tom' in value) &&
+            'kick' in value &&
+            Array.isArray(value.kick)) {
+            return Object.assign(Object.assign({}, value), { tom: createLane(value.kick.length) });
+        }
+        return value;
+    }, pattern);
 }
 function createSoundUrlsSchema() {
     return zod_1.z
@@ -239,6 +307,7 @@ function createSoundUrlsSchema() {
         bar: zod_1.z.string().min(1).optional(),
         beat: zod_1.z.string().min(1).optional(),
         half: zod_1.z.string().min(1).optional(),
+        tom: zod_1.z.string().min(1).optional(),
         subDiv: zod_1.z.string().min(1).optional(),
         user: zod_1.z.string().min(1).optional(),
     })
@@ -248,9 +317,11 @@ const SOUND_URL_QUERY_KEYS = {
     bar: 'soundBarUrl',
     beat: 'soundBeatUrl',
     half: 'soundHalfUrl',
+    tom: 'soundTomUrl',
     subDiv: 'soundSubDivUrl',
     user: 'soundUserUrl',
 };
+exports.API_SOUND_SLOTS = Object.keys(SOUND_URL_QUERY_KEYS);
 function validateLoopPatternLength(config) {
     return config.beats * (config.playSubDivs ? config.subDivs : 1);
 }
@@ -269,7 +340,7 @@ function decodeLoopLane(value) {
 }
 function parseSoundUrlsFromQuery(parsed) {
     const soundUrls = {};
-    Object.keys(SOUND_URL_QUERY_KEYS).forEach(slot => {
+    exports.API_SOUND_SLOTS.forEach(slot => {
         const key = SOUND_URL_QUERY_KEYS[slot];
         if (!Object.prototype.hasOwnProperty.call(parsed, key))
             return;
@@ -286,8 +357,9 @@ function parseLoopPatternFromQuery(parsed, config) {
         kick: 'loopKick',
         hat: 'loopHat',
         snare: 'loopSnare',
+        tom: 'loopTom',
     };
-    const laneValues = types_1.DRUM_LOOP_LANES.map(lane => {
+    const laneValues = types_js_1.DRUM_LOOP_LANES.map(lane => {
         const key = loopLaneQueryKeys[lane];
         if (!Object.prototype.hasOwnProperty.call(parsed, key))
             return null;
@@ -305,6 +377,10 @@ function parseLoopPatternFromQuery(parsed, config) {
         }
         pattern[lane] = value;
     });
+    // A complete legacy link must also clear toms from the previous loop.
+    if (parsed.loopKick && parsed.loopHat && parsed.loopSnare && !parsed.loopTom) {
+        pattern.tom = createLane(pattern.kick.length);
+    }
     return pattern;
 }
 function formatZodError(error) {
@@ -335,7 +411,7 @@ function createSchemas(knownSoundPacks) {
         .strict();
     const config = configBase.superRefine((value, ctx) => {
         const stepCount = validateLoopPatternLength(value);
-        types_1.DRUM_LOOP_LANES.forEach(lane => {
+        types_js_1.DRUM_LOOP_LANES.forEach(lane => {
             if (value.loopPattern[lane].length !== stepCount) {
                 ctx.addIssue({
                     code: 'custom',
@@ -374,6 +450,22 @@ function mergeConfig(base, patchInput, schemas) {
     if (timingChanged && !Object.prototype.hasOwnProperty.call(patchResult.data, 'loopPattern')) {
         merged.loopPattern = remapDrumLoopPattern(base.loopPattern, baseTiming, mergedTiming);
     }
+    if (patchResult.data.loopPattern) {
+        const count = merged.loopPattern.kick.length;
+        const incomingDivisions = count / merged.beats;
+        const uniform = types_js_1.DRUM_LOOP_LANES.every(lane => merged.loopPattern[lane].length === count);
+        if (uniform &&
+            Number.isInteger(incomingDivisions) &&
+            incomingDivisions >= 1 &&
+            incomingDivisions <= 8 &&
+            count !== validateLoopPatternLength(merged)) {
+            const positions = Object.fromEntries(types_js_1.DRUM_LOOP_LANES.map(lane => [
+                lane,
+                merged.loopPattern[lane].flatMap((hit, i) => (hit ? [i / incomingDivisions] : [])),
+            ]));
+            Object.assign(merged, fitDrumLoopGrid(merged, positions));
+        }
+    }
     const mergedResult = schemas.config.safeParse(merged);
     if (!mergedResult.success) {
         throw new Error(formatZodError(mergedResult.error));
@@ -396,7 +488,7 @@ function validateConfig(base, input, schemas) {
 }
 function fromQuery(base, query, schemas) {
     const raw = typeof query === 'string' ? query : window.location.search;
-    const queryString = raw.includes('://') ? new URL(raw).search : raw;
+    const queryString = /^https?:\/\//i.test(raw) ? new URL(raw).search : raw;
     const parsed = query_string_1.default.parse(queryString.startsWith('?') ? queryString : `?${queryString}`);
     const patch = {};
     if (Object.prototype.hasOwnProperty.call(parsed, 'bpm'))
@@ -448,7 +540,7 @@ function toQuery(config) {
     if (config.soundPack !== 'defaults') {
         params.soundPack = config.soundPack;
     }
-    Object.keys(SOUND_URL_QUERY_KEYS).forEach(slot => {
+    exports.API_SOUND_SLOTS.forEach(slot => {
         const value = config.soundUrls[slot];
         if (value) {
             params[SOUND_URL_QUERY_KEYS[slot]] = value;
@@ -459,6 +551,7 @@ function toQuery(config) {
         params.loopKick = encodeLoopLane(config.loopPattern.kick);
         params.loopHat = encodeLoopLane(config.loopPattern.hat);
         params.loopSnare = encodeLoopLane(config.loopPattern.snare);
+        params.loopTom = encodeLoopLane(config.loopPattern.tom);
     }
     if (config.loopRepeats > 0) {
         params.loopRepeats = Number(config.loopRepeats);
@@ -564,6 +657,21 @@ function createRuntimeApi(controls) {
             controls.applyConfig(next);
             return cloneApiConfig(controls.getConfig());
         },
+        clearLoopPattern() {
+            const next = mergeWithCurrent({
+                loopPattern: createEmptyDrumLoopPattern(getLoopTiming(controls.getConfig())),
+            });
+            controls.applyConfig(next);
+            return cloneApiConfig(next);
+        },
+        resetToDefaults() {
+            const next = cloneApiConfig(exports.API_DEFAULT_CONFIG);
+            if (controls.preserveVolumeOnReset)
+                next.volume = controls.getConfig().volume;
+            controls.stopPlayback();
+            controls.applyConfig(next);
+            return cloneApiConfig(next);
+        },
         validateConfig(input) {
             const result = validateConfig(controls.getConfig(), input, schemas);
             return result.ok ? { ok: true, value: cloneApiConfig(result.value) } : result;
@@ -589,15 +697,39 @@ function createRuntimeApi(controls) {
         now() {
             return controls.now();
         },
+        startTuner() {
+            return __awaiter(this, void 0, void 0, function* () {
+                if (!controls.tuner)
+                    throw new Error('This player has no tuner.');
+                if (controls.isPlaying())
+                    throw new Error('The tuner only listens while the metronome is stopped. Stop it first.');
+                yield controls.tuner.start();
+                return controls.tuner.getState();
+            });
+        },
+        stopTuner() {
+            var _a, _b, _c;
+            (_a = controls.tuner) === null || _a === void 0 ? void 0 : _a.stop();
+            return (_c = (_b = controls.tuner) === null || _b === void 0 ? void 0 : _b.getState()) !== null && _c !== void 0 ? _c : Object.assign({}, UNAVAILABLE_TUNER);
+        },
+        getTunerState() {
+            var _a, _b;
+            return (_b = (_a = controls.tuner) === null || _a === void 0 ? void 0 : _a.getState()) !== null && _b !== void 0 ? _b : Object.assign({}, UNAVAILABLE_TUNER);
+        },
     };
 }
 exports.createBipiumRuntimeApi = createRuntimeApi;
-function installWindowBpm(runtime, target = globalThis) {
+function installWindowBpm(runtime, target = globalThis, modelContext = target === globalThis &&
+    typeof document !== 'undefined'
+    ? document.modelContext
+    : undefined) {
     const previous = target.bpm;
     const next = previous && typeof previous === 'object'
         ? Object.assign(Object.assign({}, previous), runtime) : Object.assign({}, runtime);
     target.bpm = next;
+    const unregisterWebMcp = (0, webmcp_js_1.registerBipiumWebMcp)(runtime, modelContext);
     return () => {
+        unregisterWebMcp();
         if (target.bpm !== next)
             return;
         if (previous && typeof previous === 'object') {

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { registerBipiumWebMcp } from '@/core/webmcp';
-import type { ApiConfig, RuntimeApi } from '@/core/api';
+import { createSchemas, type ApiConfig, type RuntimeApi } from '@/core/api';
 
 function createRuntime() {
   const config = {
@@ -14,7 +14,7 @@ function createRuntime() {
     loopMode: false,
     loopRepeats: 0,
     soundUrls: {},
-    loopPattern: { kick: [], hat: [], snare: [] },
+    loopPattern: { kick: [], hat: [], snare: [], tom: [] },
   } satisfies ApiConfig;
 
   return {
@@ -66,6 +66,29 @@ function createRuntime() {
 describe('registerBipiumWebMcp', () => {
   it('does nothing when WebMCP is unavailable', () => {
     expect(registerBipiumWebMcp(createRuntime())).not.toThrow();
+  });
+
+  it('advertises and forwards both the tom lane and its custom sample', async () => {
+    const runtime = createRuntime();
+    runtime.schemaJson = createSchemas(new Set(['drumkit'])).schemaJson;
+    const tools: Record<string, WebMCP.ModelContextTool> = {};
+    const unregister = registerBipiumWebMcp(runtime, {
+      registerTool: async tool => {
+        tools[tool.name] = tool;
+      },
+    });
+    const urls = tools.set_bipium_sound_urls;
+    const grid = tools.set_bipium_loop_pattern;
+    expect(urls.inputSchema).toHaveProperty('properties.soundUrls.properties.tom.type', 'string');
+    expect(grid.inputSchema).toHaveProperty('properties.pattern.properties.tom.type', 'array');
+    const soundUrls = { tom: '/tom.wav' };
+    const pattern = { kick: [false], hat: [false], snare: [false], tom: [true] };
+    const options = { signal: new AbortController().signal };
+    await urls.execute({ soundUrls }, options);
+    await grid.execute({ pattern }, options);
+    expect(runtime.setSoundUrls).toHaveBeenCalledWith(soundUrls);
+    expect(runtime.setLoopPattern).toHaveBeenCalledWith(pattern);
+    unregister();
   });
 
   it('reuses the runtime for start, stop, and state tools', async () => {
