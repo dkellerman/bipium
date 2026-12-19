@@ -32,7 +32,6 @@ import { DrumLoopView } from '@/components/DrumLoopView';
 import { NavBar } from '@/components/NavBar';
 import { SettingsDrawer } from '@/components/SettingsDrawer';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { AppProvider } from '@/AppContext';
 import type { AppContextValue } from '@/AppContext';
 import { buildConfiguredSoundPack, createPlayerClicker, needsSoundReload, SOUND_PACKS } from '@/lib/sound-packs';
@@ -137,9 +136,8 @@ function App() {
   );
   const [drumPatternDirty, setDrumPatternDirty] = useState(false);
   const isRenderedDrumLoop = renderedVisualizerMode === 'drumLoop';
-  // The frame has 8px outer margins and a 1px border. The canvas fills its interior.
-  const visualizerWidth = Math.min(480, viewportWidth) - 18;
-  const visualizerHeight = 136;
+  const visualizerWidth = Math.min(480, viewportWidth) - 30;
+  const visualizerHeight = 124;
   const drumLoopHorizontalLines = useMemo(
     () =>
       DRUM_LOOP_LANES.slice(1).map(
@@ -624,83 +622,74 @@ function App() {
 
         <SettingsDrawer />
 
-        {/* Flattened, so every row is spaced by the page's own column. */}
-        <Card className="contents">
-          <CardContent className="contents">
-            <BPMControls />
-            <RowGap />
-            <BeatControls />
-          </CardContent>
-        </Card>
+        <BPMControls />
+        <RowGap />
+        <BeatControls />
         <RowGap />
 
         {visualizers.map((id, index) => (
-          <Card
-            className={cn('my-2 w-[calc(100%-16px)]', index > 0 && '-mt-px')}
+          <div
             key={`v-${index}`}
+            className={cn('relative my-[15px] leading-none', index > 0 && 'mt-1.5')}
+            style={{ width: visualizerWidth, height: visualizerHeight }}
           >
-            <div
-              className="relative leading-none"
-              style={{ width: visualizerWidth, height: visualizerHeight }}
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className={cn(
+                floatingVisualizerButtonClass,
+                'right-0 top-0 translate-x-1/4 -translate-y-1/4',
+              )}
+              title={
+                renderedVisualizerMode === 'drumLoop'
+                  ? 'Switch to standard visualizer'
+                  : 'Switch to drum loop mode'
+              }
+              aria-label={
+                renderedVisualizerMode === 'drumLoop'
+                  ? 'Switch to standard visualizer'
+                  : 'Switch to drum loop mode'
+              }
+              aria-pressed={renderedVisualizerMode === 'drumLoop'}
+              onClick={() => {
+                toggleVisualizerMode();
+              }}
             >
+              <Drum className="size-5" />
+            </Button>
+            {isRenderedDrumLoop ? (
               <Button
                 type="button"
                 variant="outline"
                 size="icon"
                 className={cn(
                   floatingVisualizerButtonClass,
-                  'right-1.5 top-1.5 translate-x-1/4 -translate-y-1/4',
+                  'bottom-0 right-0 translate-x-1/4 translate-y-3/4',
                 )}
-                title={
-                  renderedVisualizerMode === 'drumLoop'
-                    ? 'Switch to standard visualizer'
-                    : 'Switch to drum loop mode'
-                }
-                aria-label={
-                  renderedVisualizerMode === 'drumLoop'
-                    ? 'Switch to standard visualizer'
-                    : 'Switch to drum loop mode'
-                }
-                aria-pressed={renderedVisualizerMode === 'drumLoop'}
-                onClick={() => {
-                  toggleVisualizerMode();
-                }}
+                title="Clear drum loop"
+                aria-label="Clear drum loop"
+                aria-pressed
+                onClick={clearDrumLoopPattern}
               >
-                <Drum className="size-5" />
+                <Eraser className="size-5" />
               </Button>
-              {isRenderedDrumLoop ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  className={cn(
-                    floatingVisualizerButtonClass,
-                    'bottom-1.5 right-1.5 translate-x-1/4 translate-y-3/4',
-                  )}
-                  title="Clear drum loop"
-                  aria-label="Clear drum loop"
-                  aria-pressed
-                  onClick={clearDrumLoopPattern}
-                >
-                  <Eraser className="size-5" />
-                </Button>
-              ) : null}
-              <div className="h-full w-full overflow-hidden bg-black">
-                <DefaultVisualizer
-                  id={id}
-                  metronome={metronome}
-                  width={visualizerWidth}
-                  height={visualizerHeight}
-                  showCount={!isRenderedDrumLoop}
-                  showClicks={!isRenderedDrumLoop}
-                  horizontalLines={isRenderedDrumLoop ? drumLoopHorizontalLines : []}
-                  drumLoopPattern={isRenderedDrumLoop ? drumPattern : undefined}
-                  onToggleDrumStep={isRenderedDrumLoop ? toggleDrumLoopStep : undefined}
-                />
-                <DrumLoopView height={visualizerHeight} visible={isRenderedDrumLoop} />
-              </div>
+            ) : null}
+            <div className="h-full w-full overflow-hidden bg-black">
+              <DefaultVisualizer
+                id={id}
+                metronome={metronome}
+                width={visualizerWidth}
+                height={visualizerHeight}
+                showCount={!isRenderedDrumLoop}
+                showClicks={!isRenderedDrumLoop}
+                horizontalLines={isRenderedDrumLoop ? drumLoopHorizontalLines : []}
+                drumLoopPattern={isRenderedDrumLoop ? drumPattern : undefined}
+                onToggleDrumStep={isRenderedDrumLoop ? toggleDrumLoopStep : undefined}
+              />
+              <DrumLoopView height={visualizerHeight} visible={isRenderedDrumLoop} />
             </div>
-          </Card>
+          </div>
         ))}
 
         <RowGap />
