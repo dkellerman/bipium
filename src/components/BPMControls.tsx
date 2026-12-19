@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { RowGap } from './RowGap';
 import { Button } from '@/components/ui/button';
 import { Range } from './Range';
@@ -8,6 +8,9 @@ import { useApp } from '@/AppContext';
 import { cn, isEditableEventTarget } from '@/lib/utils';
 import { sendEvent, sendOneEvent } from '@/tracking';
 import { bpmMin, bpmMax, float } from '@/lib/numbers';
+
+const FAST_PAIR_MS = 250;
+const buttonMax = 300;
 
 export function BPMControls() {
   const { bpm, updateBPM, clicker, started, setStarted } = useApp();
@@ -21,8 +24,22 @@ export function BPMControls() {
     lastInterval,
   } = useTapBPM(bpm);
   const bpmRef = useRef<HTMLInputElement | null>(null);
+  const lastStep = useRef<{ direction: number; time: number; bpm: number } | null>(null);
   const tapStartThreshold = 0.8;
   const tapStartTimeoutRef = useRef<number | null>(null);
+
+  function stepBpm(direction: 1 | -1, { timeStamp, detail }: MouseEvent<HTMLButtonElement>) {
+    const previous = lastStep.current;
+    // Keyboard activations have detail zero. The first click already moved one BPM.
+    const pair =
+      detail > 0 &&
+      previous?.direction === direction &&
+      previous.bpm === bpm &&
+      timeStamp - previous.time <= FAST_PAIR_MS;
+    const next = bpm + direction * (pair ? 4 : 1);
+    lastStep.current = pair || !detail ? null : { direction, time: timeStamp, bpm: next };
+    updateBPM(direction === 1 ? Math.min(buttonMax, next) : Math.max(bpmMin, next));
+  }
 
   useEffect(() => {
     updateBPM(float(tappedBPM) || bpm);
@@ -137,21 +154,15 @@ export function BPMControls() {
         </div>
 
         <StepButtons
-          onIncrement={() => {
-            if (bpm >= 300) return;
-            updateBPM(bpm + 1);
-          }}
-          onDecrement={() => {
-            if (bpm <= 20) return;
-            updateBPM(bpm - 1);
-          }}
-          disableIncrement={bpm >= 300}
-          disableDecrement={bpm <= 20}
+          onIncrement={event => stepBpm(1, event)}
+          onDecrement={event => stepBpm(-1, event)}
+          disableIncrement={bpm >= buttonMax}
+          disableDecrement={bpm <= bpmMin}
           incrementLabel="Increase BPM"
           decrementLabel="Decrease BPM"
           // Tap and this pair are both 96px wide, so the readout is centered between them (Tap
           // is a pill as tall as these buttons).
-          buttonClassName="size-[46px] max-[380px]:size-[38px] p-2 sm:size-[46px]"
+          buttonClassName="touch-manipulation size-[46px] max-[380px]:size-[38px] p-2 sm:size-[46px]"
         />
       </div>
 

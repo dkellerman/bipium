@@ -1,9 +1,10 @@
+import type { MouseEventHandler } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 interface StepButtonsProps {
-  onIncrement: () => void;
-  onDecrement: () => void;
+  onIncrement: MouseEventHandler<HTMLButtonElement>;
+  onDecrement: MouseEventHandler<HTMLButtonElement>;
   disableIncrement: boolean;
   disableDecrement: boolean;
   incrementLabel: string;
