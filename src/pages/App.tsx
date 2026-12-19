@@ -1,6 +1,6 @@
 import { ListenControl } from '@/components/ListenControl';
 /* eslint-disable react-hooks/exhaustive-deps */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import qs from 'query-string';
 import { tunerControls } from '@/lib/tuner-store';
 import copyToClipboard from 'copy-to-clipboard';
@@ -14,6 +14,7 @@ import {
   createRuntimeApi,
   createSchemas,
   fromQuery,
+  getLoopTiming,
   installWindowBpm,
   remapDrumLoopPattern,
   resolveDrumLoopSounds,
@@ -34,78 +35,29 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { AppProvider } from '@/AppContext';
 import type { AppContextValue } from '@/AppContext';
-import {
-  buildConfiguredSoundPack,
-  SOUND_PACKS,
-  useClicker,
-  useMetronome,
-  useSetting,
-} from '@/hooks';
+import { buildConfiguredSoundPack, createPlayerClicker, needsSoundReload, SOUND_PACKS } from '@/lib/sound-packs';
+import { useMetronome, useSetting } from '@/hooks';
 import { cn, isEditableEventTarget } from '@/lib/utils';
 import { sendEvent, sendFrameRate } from '@/tracking';
 import type { ApiConfig, BooleanInput, NumberInput } from '@/types';
+import { bpmDefault, float, int, validBpm, validSwing } from '@/lib/numbers';
 import { viewportSize } from '@/lib/phone-frame';
 import { preferPlayback } from '@/lib/audio-session';
-
-const int = (value: NumberInput) => {
-  const parsed = Number.parseInt(String(value), 10);
-  return Number.isFinite(parsed) ? parsed : 0;
-};
-
-const float = (value: NumberInput) => {
-  const parsed = Number.parseFloat(String(value));
-  return Number.isFinite(parsed) ? parsed : 0;
-};
 
 const bool = (value: BooleanInput) => {
   return (value && [true, 1, '1', 'true', 't'].includes(value)) || false;
 };
 
-const bpmMin = 20.0;
-const bpmMax = 320.0;
-const bpmDefault = 80.0;
-const validBpm = (value: number) => Math.max(Math.min(bpmMax, value || bpmDefault), bpmMin);
-const validSwing = (value: NumberInput, fallback = 0) => {
-  const fallbackNum = Number(fallback);
-  const base = Number.isFinite(fallbackNum) ? fallbackNum : 0;
-  const next = Number(value);
-  if (!Number.isFinite(next)) return Math.max(0, Math.min(100, base));
-  return Math.max(0, Math.min(100, next));
-};
-
 const buildSha = import.meta.env.VITE_VERCEL_GIT_COMMIT_SHA || '';
 type VisualizerMode = 'default' | 'drumLoop';
-
-function getLoopTimingFromConfig(
-  config: Pick<ApiConfig, 'beats' | 'subDivs' | 'playSubDivs' | 'swing'>,
-) {
-  const activeSubDivs = config.playSubDivs ? config.subDivs : 1;
-  const swing = config.playSubDivs && config.subDivs % 2 === 0 ? config.swing : 0;
-
-  return {
-    beats: config.beats,
-    subDivs: activeSubDivs,
-    swing,
-  } satisfies DrumLoopTiming;
-}
 
 function isSeedLoopPattern(pattern: DrumLoopPattern, timing: DrumLoopTiming) {
   return JSON.stringify(pattern) === JSON.stringify(seedDrumLoopPattern(timing));
 }
 
-function isEmptyLoopPattern(pattern: DrumLoopPattern) {
-  return DRUM_LOOP_LANES.every(lane => pattern[lane].every(step => !step));
-}
-
-function shouldUseLoopVisualizer(config: Pick<ApiConfig, 'loopMode'>) {
-  return config.loopMode;
-}
-
 function App() {
-  const queryParams = qs.parse(window.location.search);
+  const [queryParams] = useState(() => qs.parse(window.location.search));
   const hasUrlParams = Object.keys(queryParams).length > 0;
-  const hasSwingParam = Object.prototype.hasOwnProperty.call(queryParams, 'swing');
-  const swingFromUrl = validSwing(float(queryParams.swing as NumberInput), 0);
 
   const [bpmState, setBpmState] = useSetting('bpm', bpmDefault, float);
   const bpm = useRef<number>(bpmState);
@@ -133,8 +85,7 @@ function App() {
   const forceRender = () => setUpdate(value => !value);
 
   const previousSwingRef = useRef(swing || 0);
-  const [audioContextInstance] = useState(() => new AudioContext());
-  const audioContext = useRef(audioContextInstance);
+  const [audioContext] = useState(() => new AudioContext());
   const beatsRef = useRef(beats);
   const subDivsRef = useRef(subDivs);
   const playSubDivsRef = useRef(playSubDivs);
@@ -146,7 +97,7 @@ function App() {
   useEffect(() => {
     const unlock = () => {
       preferPlayback();
-      void audioContext.current.resume().catch(() => undefined);
+      void audioContext.resume().catch(() => undefined);
     };
     window.addEventListener('bipium:unlock-audio', unlock);
     return () => window.removeEventListener('bipium:unlock-audio', unlock);
@@ -181,7 +132,6 @@ function App() {
   const visualizerModeRef = useRef<VisualizerMode>('default');
   visualizerModeRef.current = visualizerMode;
   const [renderedVisualizerMode, setRenderedVisualizerMode] = useState<VisualizerMode>('default');
-  const [soundUrls, setSoundUrls] = useState(() => ({ ...API_DEFAULT_CONFIG.soundUrls }));
   const [drumPattern, setDrumPattern] = useState<DrumLoopPattern>(() =>
     seedDrumLoopPattern(loopTiming),
   );
@@ -198,14 +148,12 @@ function App() {
     [visualizerHeight],
   );
 
-  const clicker = useClicker({
-    audioContext: audioContext.current,
-    volume,
-    sounds: buildConfiguredSoundPack(soundPack, soundUrls),
-  });
+  const [clicker] = useState(() =>
+    createPlayerClicker(audioContext, { soundPack, volume, loopMode: false, soundUrls: {} }),
+  );
 
   const metronome = useMetronome({
-    timerFn: () => audioContext.current.currentTime,
+    timerFn: () => audioContext.currentTime,
     clicker,
     bpm: bpm.current,
     beats,
@@ -223,12 +171,10 @@ function App() {
   const drumPatternRef = useRef(drumPattern);
   const loopTimingRef = useRef(loopTiming);
   const pendingRenderedVisualizerModeRef = useRef<VisualizerMode | null>(null);
-  const apiSchemasRef = useRef(createSchemas(new Set(Object.keys(SOUND_PACKS))));
   const initialQueryAppliedRef = useRef(false);
   const mountedRef = useRef(true);
 
   drumPatternRef.current = drumPattern;
-  soundUrlsRef.current = soundUrls;
 
   useEffect(() => {
     return () => {
@@ -238,7 +184,7 @@ function App() {
 
   const start = useCallback(() => {
     preferPlayback();
-    void audioContext.current.resume().catch(() => undefined);
+    void audioContext.resume().catch(() => undefined);
     setStarted(true);
   }, []);
 
@@ -248,7 +194,7 @@ function App() {
 
   const toggle = useCallback(() => {
     preferPlayback();
-    void audioContext.current.resume().catch(() => undefined);
+    void audioContext.resume().catch(() => undefined);
     setStarted(value => !value);
   }, []);
 
@@ -387,8 +333,8 @@ function App() {
         soundUrls: { ...API_DEFAULT_CONFIG.soundUrls, ...next.soundUrls },
         loopPattern: cloneLoopPattern(next.loopPattern ?? API_DEFAULT_CONFIG.loopPattern),
       };
-      const nextLoopTiming = getLoopTimingFromConfig(normalized);
-      const nextVisualizerMode = shouldUseLoopVisualizer(normalized) ? 'drumLoop' : 'default';
+      const nextLoopTiming = getLoopTiming(normalized);
+      const nextVisualizerMode = normalized.loopMode ? 'drumLoop' : 'default';
       const nextBpm = validBpm(float(normalized.bpm));
       const nextBeats = int(normalized.beats);
       const nextSubDivs = int(normalized.subDivs);
@@ -396,8 +342,16 @@ function App() {
       const nextSwing = validSwing(normalized.swing, 0);
       const nextVolume = int(normalized.volume);
       const nextLoopRepeats = int(normalized.loopRepeats);
-      const nextPattern = cloneLoopPattern(normalized.loopPattern);
-      const nextSoundUrls = { ...normalized.soundUrls };
+      const nextPattern = normalized.loopPattern;
+      const nextSoundUrls = normalized.soundUrls;
+      const reloadSounds = needsSoundReload(
+        {
+          soundPack: soundPackRef.current,
+          loopMode: visualizerModeRef.current === 'drumLoop',
+          soundUrls: soundUrlsRef.current,
+        },
+        normalized,
+      );
 
       bpm.current = nextBpm;
       beatsRef.current = nextBeats;
@@ -414,13 +368,11 @@ function App() {
       pendingRenderedVisualizerModeRef.current = nextVisualizerMode;
       visualizerModeRef.current = nextVisualizerMode;
       clicker.setVolume(nextVolume);
-      void clicker.setSounds(
-        buildConfiguredSoundPack(
-          normalized.soundPack || 'defaults',
-          nextSoundUrls,
-          nextVisualizerMode === 'drumLoop',
-        ),
-      );
+      if (reloadSounds) {
+        void clicker.setSounds(
+          buildConfiguredSoundPack(normalized.soundPack, nextSoundUrls, normalized.loopMode),
+        );
+      }
       clicker.setResolveScheduledSounds(
         nextVisualizerMode === 'drumLoop'
           ? click => resolveDrumLoopSounds(click, drumPatternRef.current, clicker.sounds)
@@ -442,7 +394,6 @@ function App() {
       setSwingEnabled(nextSwing > 0);
       previousSwingRef.current = nextSwing > 0 ? nextSwing : 0;
       setSoundPack(normalized.soundPack);
-      setSoundUrls(nextSoundUrls);
       setVolume(nextVolume);
       setVisualizerMode(nextVisualizerMode);
       setLoopRepeats(nextLoopRepeats);
@@ -459,7 +410,7 @@ function App() {
       applyConfig: applyApiConfig,
       startPlayback: () => {
         preferPlayback();
-        void audioContext.current.resume().catch(() => undefined);
+        void audioContext.resume().catch(() => undefined);
         setStarted(true);
       },
       stopPlayback: () => {
@@ -474,7 +425,7 @@ function App() {
       tap: () => {
         clicker.click();
       },
-      now: () => audioContext.current.currentTime,
+      now: () => audioContext.currentTime,
       getSoundPacks: () => Object.keys(SOUND_PACKS),
       tuner: tunerControls(() => startedRef.current),
     });
@@ -487,7 +438,8 @@ function App() {
     initialQueryAppliedRef.current = true;
 
     try {
-      const next = fromQuery(getApiConfig(), window.location.search, apiSchemasRef.current);
+      const schemas = createSchemas(new Set(Object.keys(SOUND_PACKS)));
+      const next = fromQuery(getApiConfig(), window.location.search, schemas);
       applyApiConfig(next);
     } catch {
       // Ignore invalid query params and keep the current local/session-backed state.
@@ -496,9 +448,9 @@ function App() {
 
   useEffect(() => {
     clicker.setSounds(
-      buildConfiguredSoundPack(soundPack || 'defaults', soundUrls, visualizerMode === 'drumLoop'),
+      buildConfiguredSoundPack(soundPack, soundUrlsRef.current, visualizerMode === 'drumLoop'),
     );
-  }, [clicker, soundPack, soundUrls, visualizerMode]);
+  }, [clicker, soundPack, visualizerMode]);
 
   useEffect(() => {
     if (visualizerMode !== 'drumLoop') {
@@ -566,7 +518,8 @@ function App() {
   useEffect(() => {
     if (!hasUrlParams) return;
 
-    if (hasSwingParam && swingFromUrl > 0) {
+    const swingFromUrl = validSwing(float(queryParams.swing as NumberInput));
+    if (swingFromUrl > 0) {
       setSwing(swingFromUrl);
       setSwingEnabled(true);
       previousSwingRef.current = swingFromUrl;
@@ -602,16 +555,10 @@ function App() {
       volume,
       muted,
       soundPack,
-      loopMode: visualizerMode === 'drumLoop',
-      loopRepeats,
       started,
       showSideBar,
       copiedURL,
-      visualizers,
-      visualizerWidth,
-      visualizerHeight,
       clicker,
-      metronome,
       setStarted,
       setBeats,
       setSubDivs,
@@ -619,7 +566,6 @@ function App() {
       setVolume,
       setMuted,
       setSoundPack,
-      setLoopRepeats,
       setShowSideBar,
       setPlaySubDivsWithTracking,
       setSwingEnabledWithRestore,
@@ -637,16 +583,10 @@ function App() {
       volume,
       muted,
       soundPack,
-      visualizerMode,
-      loopRepeats,
       started,
       showSideBar,
       copiedURL,
-      visualizers,
-      visualizerWidth,
-      visualizerHeight,
       clicker,
-      metronome,
       setPlaySubDivsWithTracking,
       setSwingEnabledWithRestore,
       copyConfigurationURL,

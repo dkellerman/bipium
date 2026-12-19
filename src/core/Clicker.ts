@@ -1,4 +1,4 @@
-import { AudioNode, Click, FinalSoundSpec, ScheduledAudio, Sound, SoundPack } from './types.js';
+import { AudioNode, Click, FinalSoundSpec, Sound, SoundPack } from './types.js';
 
 /** Fade at the end of each sound, in seconds. */
 const FADE = 0.005;
@@ -24,6 +24,7 @@ export class Clicker {
   gainNode: InstanceType<typeof GainNode>;
   sounds: SoundPack = {};
   private soundRequest = 0;
+  private pendingSamples = new Map<string, Promise<AudioBuffer>>();
   resolveScheduledSounds?: ClickerOptions['resolveScheduledSounds'];
 
   constructor({
@@ -57,21 +58,25 @@ export class Clicker {
 
   async fetchSounds(sounds: SoundPack): Promise<SoundPack> {
     const loaded: SoundPack = { ...sounds };
-    for (const k in sounds) {
-      if (k === 'name') continue;
-      let sound;
-      if (!Array.isArray(sounds[k])) {
-        sound = sounds[k] as Sound;
-        loaded[k] = [sound, 1.0, 0.05];
-      } else {
-        sound = (sounds[k] as any)[0];
-        loaded[k] = [...(sounds[k] as FinalSoundSpec)];
-      }
-      if (typeof sound === 'string') {
-        const buf = await fetchAudioBuffer(this.audioContext, sound);
-        (loaded[k] as any[])[0] = buf;
-      }
-    }
+    await Promise.all(
+      Object.entries(sounds).map(async ([key, value]) => {
+        if (key === 'name') return;
+        const spec: FinalSoundSpec = Array.isArray(value) ? [...value] : [value, 1, 0.05];
+        const url = spec[0];
+        if (typeof url === 'string') {
+          // Only share concurrent loads. A later request can retry or refresh a custom URL.
+          let sample = this.pendingSamples.get(url);
+          if (!sample) {
+            sample = fetchAudioBuffer(this.audioContext, url).finally(() => {
+              this.pendingSamples.delete(url);
+            });
+            this.pendingSamples.set(url, sample);
+          }
+          spec[0] = await sample;
+        }
+        loaded[key] = spec;
+      }),
+    );
     return loaded;
   }
 
@@ -96,7 +101,6 @@ export class Clicker {
     beat: number;
     beats: number;
   } & Click) {
-    // console.log('sch click', beat, subDiv, this.volume);
     const resolved = this.resolveScheduledSounds?.(
       {
         time,

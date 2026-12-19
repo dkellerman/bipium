@@ -4,28 +4,9 @@ import { X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import type { WithChildrenProps } from '../../types';
 
-type OpenChangeFn = (open: boolean) => void;
-type SheetSide = 'left' | 'right';
-type TimeoutId = ReturnType<typeof setTimeout>;
-
-interface SheetContextValue {
-  open: boolean;
-  onOpenChange: OpenChangeFn;
-}
-
 interface SheetProps extends WithChildrenProps {
-  open?: boolean;
-  onOpenChange?: OpenChangeFn;
-}
-
-interface SheetCloseProps {
-  children: React.ReactElement<{
-    onClick?: (event: React.MouseEvent<HTMLElement>) => void;
-  }>;
-}
-
-interface SheetContentProps extends WithChildrenProps {
-  side?: SheetSide;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   className?: string;
   overlayClassName?: string;
   style?: React.CSSProperties;
@@ -34,47 +15,15 @@ interface SheetContentProps extends WithChildrenProps {
   anchor?: string;
 }
 
-interface SheetHeaderProps extends React.HTMLAttributes<HTMLDivElement> {}
-
-interface SheetTitleProps extends React.HTMLAttributes<HTMLHeadingElement> {}
-
-interface SheetDescriptionProps extends React.HTMLAttributes<HTMLParagraphElement> {}
-
-const noopOpenChange: OpenChangeFn = () => {};
-
-const defaultSheetContextValue: SheetContextValue = {
-  open: false,
-  onOpenChange: noopOpenChange,
-};
-
-const SheetContext = React.createContext<SheetContextValue>(defaultSheetContextValue);
-
-const Sheet = ({ open = false, onOpenChange = noopOpenChange, children }: SheetProps) => {
-  return <SheetContext.Provider value={{ open, onOpenChange }}>{children}</SheetContext.Provider>;
-};
-
-const SheetTrigger = ({ children }: WithChildrenProps) => children;
-
-const SheetClose = ({ children }: SheetCloseProps) => {
-  const { onOpenChange } = React.useContext(SheetContext);
-
-  return React.cloneElement(children, {
-    onClick: (event: React.MouseEvent<HTMLElement>) => {
-      children.props?.onClick?.(event);
-      onOpenChange(false);
-    },
-  });
-};
-
-const SheetContent = ({
-  side = 'right',
+export function Sheet({
+  open,
+  onOpenChange,
   className,
   overlayClassName,
   anchor,
   style,
   children,
-}: SheetContentProps) => {
-  const { open, onOpenChange } = React.useContext(SheetContext);
+}: SheetProps) {
   const [rendered, setRendered] = React.useState(open);
   const [visible, setVisible] = React.useState(false);
   const [anchorBox, setAnchorBox] = React.useState<React.CSSProperties | null>(null);
@@ -109,7 +58,7 @@ const SheetContent = ({
   }, [anchor, rendered]);
 
   React.useEffect(() => {
-    let timer: TimeoutId | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
     if (open) {
       setRendered(true);
@@ -151,9 +100,8 @@ const SheetContent = ({
         'z-50 h-full w-[320px] border-slate-200 bg-gradient-to-b from-sky-50 to-slate-50',
         'p-6 pt-12 shadow-xl transition-transform duration-200',
         anchorBox ? 'absolute' : 'fixed',
-        side === 'right'
-          ? `right-0 top-0 border-l ${visible ? 'translate-x-0' : 'translate-x-full'}`
-          : `left-0 top-0 border-r ${visible ? 'translate-x-0' : '-translate-x-full'}`,
+        'right-0 top-0 border-l',
+        visible ? 'translate-x-0' : 'translate-x-full',
         className,
       )}
       style={style}
@@ -212,28 +160,4 @@ const SheetContent = ({
     </>,
     document.body,
   );
-};
-
-const SheetHeader = ({ className, ...props }: SheetHeaderProps) => (
-  <div className={cn('flex flex-col space-y-2 text-left', className)} {...props} />
-);
-
-const SheetTitle = React.forwardRef<HTMLHeadingElement, SheetTitleProps>(
-  ({ className, children, ...props }, ref) => (
-    <h2 ref={ref} className={cn('text-lg font-semibold text-slate-800', className)} {...props}>
-      {children}
-    </h2>
-  ),
-);
-SheetTitle.displayName = 'SheetTitle';
-
-const SheetDescription = React.forwardRef<HTMLParagraphElement, SheetDescriptionProps>(
-  ({ className, children, ...props }, ref) => (
-    <p ref={ref} className={cn('text-sm text-slate-600', className)} {...props}>
-      {children}
-    </p>
-  ),
-);
-SheetDescription.displayName = 'SheetDescription';
-
-export { Sheet, SheetTrigger, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetDescription };
+}

@@ -308,7 +308,7 @@ export function resolveDrumLoopSounds(
   return resolved;
 }
 
-function getLoopTiming(config: Pick<ApiConfig, 'beats' | 'subDivs' | 'playSubDivs' | 'swing'>) {
+export function getLoopTiming(config: Pick<ApiConfig, 'beats' | 'subDivs' | 'playSubDivs' | 'swing'>) {
   return {
     beats: config.beats,
     subDivs: config.playSubDivs ? config.subDivs : 1,

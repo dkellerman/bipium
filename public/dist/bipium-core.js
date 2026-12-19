@@ -769,6 +769,7 @@
     }) {
       this.sounds = {};
       this.soundRequest = 0;
+      this.pendingSamples = /* @__PURE__ */ new Map();
       this.audioContext = audioContext;
       this.volume = volume;
       this.gainNode = this.audioContext.createGain();
@@ -789,21 +790,24 @@
     }
     async fetchSounds(sounds) {
       const loaded = { ...sounds };
-      for (const k in sounds) {
-        if (k === "name") continue;
-        let sound;
-        if (!Array.isArray(sounds[k])) {
-          sound = sounds[k];
-          loaded[k] = [sound, 1, 0.05];
-        } else {
-          sound = sounds[k][0];
-          loaded[k] = [...sounds[k]];
-        }
-        if (typeof sound === "string") {
-          const buf = await fetchAudioBuffer(this.audioContext, sound);
-          loaded[k][0] = buf;
-        }
-      }
+      await Promise.all(
+        Object.entries(sounds).map(async ([key, value]) => {
+          if (key === "name") return;
+          const spec = Array.isArray(value) ? [...value] : [value, 1, 0.05];
+          const url = spec[0];
+          if (typeof url === "string") {
+            let sample = this.pendingSamples.get(url);
+            if (!sample) {
+              sample = fetchAudioBuffer(this.audioContext, url).finally(() => {
+                this.pendingSamples.delete(url);
+              });
+              this.pendingSamples.set(url, sample);
+            }
+            spec[0] = await sample;
+          }
+          loaded[key] = spec;
+        })
+      );
       return loaded;
     }
     setVolume(volume) {
@@ -6859,6 +6863,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   exports.createSchemas = createSchemas;
   exports.fitDrumLoopGrid = fitDrumLoopGrid;
   exports.fromQuery = fromQuery;
+  exports.getLoopTiming = getLoopTiming;
   exports.installWindowBpm = installWindowBpm;
   exports.mergeConfig = mergeConfig;
   exports.remapDrumLoopPattern = remapDrumLoopPattern;

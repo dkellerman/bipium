@@ -18,6 +18,7 @@ exports.fitDrumLoopGrid = fitDrumLoopGrid;
 exports.seedDrumLoopPattern = seedDrumLoopPattern;
 exports.remapDrumLoopPattern = remapDrumLoopPattern;
 exports.resolveDrumLoopSounds = resolveDrumLoopSounds;
+exports.getLoopTiming = getLoopTiming;
 exports.cloneLoopPattern = cloneLoopPattern;
 exports.createSchemas = createSchemas;
 exports.mergeConfig = mergeConfig;

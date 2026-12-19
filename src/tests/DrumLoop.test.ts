@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AudioContext } from 'standardized-audio-context-mock';
 import {
   createEmptyDrumLoopPattern,
@@ -9,8 +9,9 @@ import {
   seedDrumLoopPattern,
   type DrumLoopPattern,
   type DrumLoopTiming,
+  type FinalSoundSpec,
 } from '@/core/index';
-import { SOUND_PACKS, buildConfiguredSoundPack } from '@/hooks';
+import { SOUND_PACKS, buildConfiguredSoundPack, needsSoundReload } from '@/lib/sound-packs';
 
 function createPattern(
   timing: DrumLoopTiming,
@@ -124,8 +125,20 @@ describe('drum loop helpers', () => {
 describe('Clicker multi-hit scheduling', () => {
   const audioContext = new AudioContext();
 
-  beforeEach(() => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it('keeps built-in samples for tempo changes and refreshes sound overrides', () => {
+    const kit = { soundPack: 'drumkit', soundUrls: {}, loopMode: true, bpm: 80 };
+    const custom = { ...kit, soundUrls: { tom: '/custom.mp3' } };
+    const faster = { ...kit, bpm: 120 };
+    expect(needsSoundReload(kit, faster)).toBe(false);
+    expect(needsSoundReload(kit, { ...kit, loopMode: false })).toBe(true);
+    expect(needsSoundReload(kit, custom)).toBe(true);
+    expect(needsSoundReload(custom, custom)).toBe(true);
+    expect(needsSoundReload(custom, kit)).toBe(true);
   });
 
   it('plays every resolved hit on a single step', async () => {
@@ -153,6 +166,23 @@ describe('Clicker multi-hit scheduling', () => {
     expect(playSoundAt).toHaveBeenCalledTimes(2);
     expect(Array.isArray(scheduled)).toBe(true);
     expect(scheduled).toHaveLength(2);
+  });
+
+  it('shares overlapping sample loads without sharing slot settings or caching failures', async () => {
+    const clicker = new Clicker({ audioContext: audioContext as any });
+    const fetcher = vi.fn(async () => new Response(new ArrayBuffer(8)));
+    vi.stubGlobal('fetch', fetcher);
+    fetcher.mockRejectedValueOnce(new Error('offline'));
+    const url = '/custom.mp3';
+    await expect(clicker.fetchSounds({ bar: url })).rejects.toThrow('offline');
+    const [a, b] = await Promise.all([
+      clicker.fetchSounds({ bar: [url, 1, 0.5] }),
+      clicker.fetchSounds({ tom: [url, 0.7, 0.25] }),
+    ]);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(b.tom).toEqual([(a.bar as FinalSoundSpec)[0], 0.7, 0.25]);
+    await clicker.fetchSounds({ bar: url });
+    expect(fetcher).toHaveBeenCalledTimes(3);
   });
 
   it('keeps the previous sound active while a replacement downloads', async () => {

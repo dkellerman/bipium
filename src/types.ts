@@ -1,7 +1,6 @@
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
-import type { Clicker, ClickerOptions, Metronome, MetronomeOptions, SoundPack } from '@/core/index';
+import type { Clicker, MetronomeOptions } from '@/core/index';
 
-export type Nullable<T> = T | null | undefined;
 export type NumberLike = number | string;
 export type NumberInput = NumberLike | null | undefined;
 export type BooleanInput = boolean | number | string | null | undefined;
@@ -18,14 +17,6 @@ export interface StorageLike {
 export interface WithChildrenProps {
   children?: ReactNode;
 }
-
-export interface ClickerHookOptions {
-  audioContext?: any;
-  volume?: number;
-  sounds?: SoundPack;
-}
-
-export type SoundPacks = Record<string, SoundPack>;
 
 export interface TapBPMResult {
   bpm: number;
@@ -49,18 +40,6 @@ export interface TrackingWindow extends Window {
   _sentEvents?: Record<string, boolean>;
 }
 
-export type MetronomeInstance = Metronome;
 export type ClickerInstance = Clicker;
 export type MetronomeSettings = MetronomeOptions;
-export type {
-  ApiConfig,
-  ApiSchemaJson,
-  ApiSoundSlot,
-  ApiSoundUrls,
-  BipiumApiConfig,
-  BipiumApiSchemaJson,
-  BipiumRuntimeApi,
-  BipiumValidationResult,
-  RuntimeApi,
-  ValidationResult,
-} from '@/core/index';
+export type { ApiConfig, RuntimeApi, ValidationResult } from '@/core/index';

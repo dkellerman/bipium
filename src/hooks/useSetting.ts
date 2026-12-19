@@ -13,21 +13,14 @@ export function useSetting<T>(
   storage: StorageLike = sessionStorage as StorageLike,
   { preserveOnReset = false }: { preserveOnReset?: boolean } = {},
 ): UseSettingReturn<T> {
-  const sget = (key: string) => (storage ? storage.getItem(key) : null);
-  const queryValue = q[id];
-  const storageValue = sget(id);
-  const initialValue =
-    'reset' in q && !preserveOnReset
-      ? defVal
-      : queryValue === ''
-        ? (storageValue ?? defVal)
-        : (queryValue ?? storageValue ?? defVal);
-  const [val, setVal] = useState<T>(transform(initialValue));
+  const [val, setVal] = useState<T>(() => {
+    if ('reset' in q && !preserveOnReset) return transform(defVal);
+    const query = q[id];
+    return transform(query || (storage?.getItem(id) ?? defVal));
+  });
 
   useEffect(() => {
-    const sset = (key: string, nextVal: T) =>
-      storage && !q[key] ? storage.setItem(key, nextVal) : null;
-    sset(id, val);
+    if (!q[id]) storage?.setItem(id, val);
   }, [val, id, storage]);
 
   return [val, setVal];

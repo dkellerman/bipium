@@ -7,19 +7,7 @@ import { useTapBPM } from '@/hooks';
 import { useApp } from '@/AppContext';
 import { cn, isEditableEventTarget } from '@/lib/utils';
 import { sendEvent, sendOneEvent } from '@/tracking';
-import type { NumberInput } from '@/types';
-
-const bpmMin = 20.0;
-const bpmMax = 320.0;
-
-const float = (value: NumberInput) => {
-  const parsed = Number.parseFloat(String(value));
-  return Number.isFinite(parsed) ? parsed : 0;
-};
-
-const validBpm = (value: number) => {
-  return Math.max(Math.min(bpmMax, value || 80), bpmMin);
-};
+import { bpmMin, bpmMax, float } from '@/lib/numbers';
 
 export function BPMControls() {
   const { bpm, updateBPM, clicker, started, setStarted } = useApp();
@@ -36,12 +24,8 @@ export function BPMControls() {
   const tapStartThreshold = 0.8;
   const tapStartTimeoutRef = useRef<number | null>(null);
 
-  const setBpm = (value: number) => {
-    updateBPM(validBpm(float(value)));
-  };
-
   useEffect(() => {
-    setBpm(validBpm(float(tappedBPM) || bpm));
+    updateBPM(float(tappedBPM) || bpm);
   }, [tappedBPM]);
 
   useEffect(() => {
@@ -124,13 +108,13 @@ export function BPMControls() {
               )}
               onBlur={event => {
                 const target = event.target as HTMLInputElement;
-                setBpm(validBpm(float(target.value) || bpm));
+                updateBPM(float(target.value) || bpm);
                 setEditingBPM(false);
               }}
               onKeyDown={event => {
                 if (event.key === 'Enter') {
                   const target = event.target as HTMLInputElement;
-                  setBpm(validBpm(float(target.value) || bpm));
+                  updateBPM(float(target.value) || bpm);
                   setEditingBPM(false);
                 }
               }}
@@ -155,11 +139,11 @@ export function BPMControls() {
         <StepButtons
           onIncrement={() => {
             if (bpm >= 300) return;
-            setBpm(bpm + 1);
+            updateBPM(bpm + 1);
           }}
           onDecrement={() => {
             if (bpm <= 20) return;
-            setBpm(bpm - 1);
+            updateBPM(bpm - 1);
           }}
           disableIncrement={bpm >= 300}
           disableDecrement={bpm <= 20}
@@ -178,9 +162,7 @@ export function BPMControls() {
           max={bpmMax}
           step={1}
           value={bpm}
-          onDrag={value => {
-            setBpm(validBpm(value));
-          }}
+          onDrag={updateBPM}
           labelRotation={-60}
           tickClassName="text-px-19 max-[400px]:text-[4.5vw] sm:text-px-18"
           ticks={[50, 80, 100, 120, 140, 160, 180, 200, 220, 240, bpmMax]}

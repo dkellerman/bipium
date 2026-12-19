@@ -34,6 +34,7 @@ class Clicker {
     constructor({ audioContext, volume = 100, sounds = exports.DEFAULT_SOUNDS, resolveScheduledSounds, }) {
         this.sounds = {};
         this.soundRequest = 0;
+        this.pendingSamples = new Map();
         this.audioContext = audioContext;
         this.volume = volume;
         // The master volume. Each sound has its own gain (see playSoundAt), so sounds never
@@ -57,23 +58,24 @@ class Clicker {
     fetchSounds(sounds) {
         return __awaiter(this, void 0, void 0, function* () {
             const loaded = Object.assign({}, sounds);
-            for (const k in sounds) {
-                if (k === 'name')
-                    continue;
-                let sound;
-                if (!Array.isArray(sounds[k])) {
-                    sound = sounds[k];
-                    loaded[k] = [sound, 1.0, 0.05];
+            yield Promise.all(Object.entries(sounds).map((_a) => __awaiter(this, [_a], void 0, function* ([key, value]) {
+                if (key === 'name')
+                    return;
+                const spec = Array.isArray(value) ? [...value] : [value, 1, 0.05];
+                const url = spec[0];
+                if (typeof url === 'string') {
+                    // Only share concurrent loads. A later request can retry or refresh a custom URL.
+                    let sample = this.pendingSamples.get(url);
+                    if (!sample) {
+                        sample = fetchAudioBuffer(this.audioContext, url).finally(() => {
+                            this.pendingSamples.delete(url);
+                        });
+                        this.pendingSamples.set(url, sample);
+                    }
+                    spec[0] = yield sample;
                 }
-                else {
-                    sound = sounds[k][0];
-                    loaded[k] = [...sounds[k]];
-                }
-                if (typeof sound === 'string') {
-                    const buf = yield fetchAudioBuffer(this.audioContext, sound);
-                    loaded[k][0] = buf;
-                }
-            }
+                loaded[key] = spec;
+            })));
             return loaded;
         });
     }
@@ -87,7 +89,6 @@ class Clicker {
     scheduleClickSound(_a) {
         var _b;
         var { time, subDiv, beat, beats } = _a, click = __rest(_a, ["time", "subDiv", "beat", "beats"]);
-        // console.log('sch click', beat, subDiv, this.volume);
         const resolved = (_b = this.resolveScheduledSounds) === null || _b === void 0 ? void 0 : _b.call(this, Object.assign({ time,
             subDiv,
             beat,

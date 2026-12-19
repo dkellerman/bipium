@@ -127,6 +127,11 @@ export declare function fitDrumLoopGrid(config: Pick<ApiConfig, 'beats' | 'subDi
 export declare function seedDrumLoopPattern(timing: DrumLoopTiming): DrumLoopPattern;
 export declare function remapDrumLoopPattern(pattern: DrumLoopInput, fromTiming: DrumLoopTiming, toTiming: DrumLoopTiming): DrumLoopPattern;
 export declare function resolveDrumLoopSounds(click: Pick<Click, 'beat' | 'subDiv' | 'subDivs'>, pattern: DrumLoopInput, sounds: SoundPack): FinalSoundSpec[];
+export declare function getLoopTiming(config: Pick<ApiConfig, 'beats' | 'subDivs' | 'playSubDivs' | 'swing'>): {
+    beats: number;
+    subDivs: number;
+    swing: number;
+};
 export declare function cloneLoopPattern(pattern: DrumLoopPattern): DrumLoopPattern;
 export declare const API_DEFAULT_CONFIG: ApiConfig;
 export declare const BIPIUM_API_DEFAULT_CONFIG: ApiConfig;

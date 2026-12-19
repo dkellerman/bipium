@@ -1,10 +1,8 @@
-import { useState } from 'react';
+import type { AudioContext as PlayerAudioContext } from 'standardized-audio-context';
 import { API_SOUND_SLOTS, Clicker, DEFAULT_SOUNDS } from '@/core/index';
-import type { SoundPack } from '@/core/index';
-import type { SoundSpec } from '@/core/types';
-import type { ApiSoundUrls, ClickerHookOptions, SoundPacks } from '@/types';
+import type { ApiConfig, ApiSoundUrls, SoundPack } from '@/core/index';
 
-export const SOUND_PACKS: SoundPacks = {
+export const SOUND_PACKS: Record<string, SoundPack> = {
   defaults: {
     ...DEFAULT_SOUNDS,
     user: ['/audio/stick.mp3', 1.0, 0.25],
@@ -20,12 +18,6 @@ export const SOUND_PACKS: SoundPacks = {
   },
 };
 
-export { API_SOUND_SLOTS };
-
-function cloneSoundSpec(sound: SoundSpec | string | undefined) {
-  return Array.isArray(sound) ? ([...sound] as SoundSpec) : sound;
-}
-
 export function buildConfiguredSoundPack(
   soundPackKey: string,
   soundUrls: ApiSoundUrls = {},
@@ -36,7 +28,7 @@ export function buildConfiguredSoundPack(
   const nextPack: SoundPack = {};
 
   Object.entries(basePack).forEach(([key, value]) => {
-    nextPack[key] = cloneSoundSpec(value as SoundSpec | string);
+    nextPack[key] = Array.isArray(value) ? [...value] : value;
   });
 
   API_SOUND_SLOTS.forEach(slot => {
@@ -56,21 +48,26 @@ export function buildConfiguredSoundPack(
   return nextPack;
 }
 
-const defaultClickerOptions: ClickerHookOptions = {
-  volume: 100,
-  sounds: buildConfiguredSoundPack('defaults'),
-};
+type PlayerSounds = Pick<ApiConfig, 'soundPack' | 'soundUrls' | 'loopMode'>;
 
-export function useClicker(options: ClickerHookOptions = defaultClickerOptions) {
-  const { audioContext, volume = 100, sounds = buildConfiguredSoundPack('defaults') } = options;
-  const [clicker] = useState(
-    () =>
-      new Clicker({
-        audioContext: audioContext as AudioContext,
-        volume,
-        sounds,
-      }),
+export function createPlayerClicker(
+  audioContext: PlayerAudioContext,
+  { volume, soundPack, soundUrls, loopMode }: PlayerSounds & Pick<ApiConfig, 'volume'>,
+) {
+  return new Clicker({
+    audioContext: audioContext as unknown as AudioContext,
+    volume,
+    sounds: buildConfiguredSoundPack(soundPack, soundUrls, loopMode),
+  });
+}
+
+// Tempo and pattern edits don't change built-in samples. Custom URLs may serve
+// new audio even at the same address.
+export function needsSoundReload(previous: PlayerSounds, next: PlayerSounds) {
+  return (
+    previous.soundPack !== next.soundPack ||
+    previous.loopMode !== next.loopMode ||
+    Object.keys(previous.soundUrls).length > 0 ||
+    Object.keys(next.soundUrls).length > 0
   );
-
-  return clicker;
 }

@@ -229,7 +229,6 @@ class Metronome {
         if (closestSubDiv === this.opts.beats * to)
             closestSubDiv = 0;
         closestSubDiv++;
-        // console.log(amount, amount > 0 ? 'early' : 'late', 'to', closestSubDiv);
         return [amount, closestSubDiv];
     }
 }

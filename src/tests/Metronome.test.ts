@@ -1,24 +1,17 @@
-import { act } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Metronome, Visualizer, Clicker, DEFAULT_SOUNDS } from '@/core/index';
 import { AudioContext } from 'standardized-audio-context-mock';
-import type { Click } from '@/core/types';
 
 let now = 0.0;
-let lookahead = 0.025;
+const lookahead = 0.025;
 
 function fwd(t = lookahead) {
-  return act(() => {
-    now += t;
-    vi.advanceTimersByTime(t * 1000);
-    console.log('now =>', now);
-  });
+  now += t;
+  vi.advanceTimersByTime(t * 1000);
 }
 
-const mockOnNextClick = vi.fn((click: Click) => console.log('onNextClick =>', click.time));
-const mockOnUnscheduleClick = vi.fn((click: Click) =>
-  console.log('onUnscheduleClick =>', click.time),
-);
+const mockOnNextClick = vi.fn();
+const mockOnUnscheduleClick = vi.fn();
 const mockAudioContext = new AudioContext();
 const mockClicker = new Clicker({ audioContext: mockAudioContext as any });
 const scheduleClickSound = vi.spyOn(mockClicker, 'scheduleClickSound');
@@ -32,7 +25,11 @@ describe('metronome', () => {
     await mockClicker.setSounds(DEFAULT_SOUNDS);
   });
 
-  it('performs basic functions', async () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('performs basic functions', () => {
     const m = new Metronome({
       timerFn: () => now,
       clicker: mockClicker,
@@ -100,7 +97,7 @@ describe('metronome', () => {
     expect(m.stopTime).toBe(now);
   });
 
-  it('syncs visual and metronome', async () => {
+  it('syncs visual and metronome', () => {
     const m = new Metronome({
       timerFn: () => now,
       clicker: mockClicker,
@@ -145,7 +142,7 @@ describe('metronome', () => {
     m.stop();
   });
 
-  it('can change bpm correctly', async () => {
+  it('can change bpm correctly', () => {
     const m = new Metronome({
       timerFn: () => now,
       clicker: mockClicker,
@@ -200,11 +197,9 @@ describe('metronome', () => {
     );
     expect(m.lastClick).toEqual(expect.objectContaining({ beat: 1, subDiv: 2, time: 0.25 }));
     v.update();
-    // expect(v.nowX).toBeCloseTo(15);
 
     fwd(lookahead * 4); // => .4
     v.update();
-    // expect(v.nowX).toBeCloseTo(25);
 
     fwd(lookahead * 31.5); // => 1.1875s (next bar)
     expect(m.lastClick).toEqual(
@@ -216,7 +211,7 @@ describe('metronome', () => {
     m.stop();
   });
 
-  it('can stop automatically after a fixed number of bars', async () => {
+  it('can stop automatically after a fixed number of bars', () => {
     const m = new Metronome({
       timerFn: () => now,
       clicker: mockClicker,

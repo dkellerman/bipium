@@ -8,6 +8,7 @@ import { StepButtons } from './StepButtons';
 import { useApp } from '@/AppContext';
 import { cn } from '@/lib/utils';
 import { sendEvent, sendOneEvent } from '@/tracking';
+import { float, int, validSwing } from '@/lib/numbers';
 import type { NumberInput } from '@/types';
 import {
   Select,
@@ -16,24 +17,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-
-const int = (value: NumberInput) => {
-  const parsed = Number.parseInt(String(value), 10);
-  return Number.isFinite(parsed) ? parsed : 0;
-};
-
-const float = (value: NumberInput) => {
-  const parsed = Number.parseFloat(String(value));
-  return Number.isFinite(parsed) ? parsed : 0;
-};
-
-const validSwing = (value: NumberInput, fallback = 0) => {
-  const fallbackNum = Number(fallback);
-  const base = Number.isFinite(fallbackNum) ? fallbackNum : 0;
-  const next = Number(value);
-  if (!Number.isFinite(next)) return Math.max(0, Math.min(100, base));
-  return Math.max(0, Math.min(100, next));
-};
 
 const formatSwing = (value: number) => {
   const next = Number(value);

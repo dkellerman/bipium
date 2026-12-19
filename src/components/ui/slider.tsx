@@ -33,36 +33,34 @@ const Slider = React.forwardRef<HTMLDivElement, SliderProps>(
     const safeCurrent = Number.isFinite(Number(current)) ? Number(current) : minNum;
     const pct = ((safeCurrent - minNum) / (maxNum - minNum || 1)) * 100;
 
-    const emitFromClientX = React.useCallback(
-      (clientX: number) => {
-        if (!trackRef.current || disabled) {
-          return;
-        }
+    function emitFromClientX(clientX: number) {
+      if (!trackRef.current || disabled) {
+        return;
+      }
 
-        const rect = trackRef.current.getBoundingClientRect();
-        const clampedX = Math.max(rect.left, Math.min(rect.right, clientX));
-        const ratio = (clampedX - rect.left) / (rect.width || 1);
-        const rawVal = minNum + ratio * (maxNum - minNum);
-        const stepped = Math.round(rawVal / stepNum) * stepNum;
-        const nextVal = Math.max(minNum, Math.min(maxNum, stepped));
-        onValueChange?.([nextVal]);
-      },
-      [disabled, maxNum, minNum, onValueChange, stepNum],
-    );
+      const rect = trackRef.current.getBoundingClientRect();
+      const clampedX = Math.max(rect.left, Math.min(rect.right, clientX));
+      const ratio = (clampedX - rect.left) / (rect.width || 1);
+      const rawVal = minNum + ratio * (maxNum - minNum);
+      const stepped = Math.round(rawVal / stepNum) * stepNum;
+      const nextVal = Math.max(minNum, Math.min(maxNum, stepped));
+      onValueChange?.([nextVal]);
+    }
 
+    const onDrag = React.useEffectEvent(emitFromClientX);
     React.useEffect(() => {
       const onMouseMove = (event: MouseEvent) => {
         if (!dragging.current) {
           return;
         }
-        emitFromClientX(event.clientX);
+        onDrag(event.clientX);
       };
 
       const onTouchMove = (event: TouchEvent) => {
         if (!dragging.current) {
           return;
         }
-        emitFromClientX(event.touches?.[0]?.clientX ?? 0);
+        onDrag(event.touches?.[0]?.clientX ?? 0);
       };
 
       const onEnd = () => {
@@ -80,7 +78,7 @@ const Slider = React.forwardRef<HTMLDivElement, SliderProps>(
         window.removeEventListener('mouseup', onEnd);
         window.removeEventListener('touchend', onEnd);
       };
-    }, [emitFromClientX]);
+    }, []);
 
     return (
       <div

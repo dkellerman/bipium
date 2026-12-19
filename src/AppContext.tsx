@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { ReactNode } from 'react';
-import type { ClickerInstance, MetronomeInstance, StateSetter } from '@/types';
+import type { ClickerInstance, StateSetter } from '@/types';
 
 export interface AppContextValue {
   buildSha: string;
@@ -13,16 +13,10 @@ export interface AppContextValue {
   volume: number;
   muted: boolean;
   soundPack: string;
-  loopMode: boolean;
-  loopRepeats: number;
   started: boolean;
   showSideBar: boolean;
   copiedURL: string | null;
-  visualizers: string[];
-  visualizerWidth: number;
-  visualizerHeight: number;
   clicker: ClickerInstance;
-  metronome: MetronomeInstance;
   setStarted: StateSetter<boolean>;
   setBeats: StateSetter<number>;
   setSubDivs: StateSetter<number>;
@@ -30,7 +24,6 @@ export interface AppContextValue {
   setVolume: StateSetter<number>;
   setMuted: StateSetter<boolean>;
   setSoundPack: StateSetter<string>;
-  setLoopRepeats: StateSetter<number>;
   setShowSideBar: StateSetter<boolean>;
   setPlaySubDivsWithTracking: (value: boolean) => void;
   setSwingEnabledWithRestore: (value: boolean) => void;

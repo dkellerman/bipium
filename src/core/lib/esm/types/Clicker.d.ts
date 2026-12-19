@@ -12,6 +12,7 @@ export declare class Clicker {
     gainNode: InstanceType<typeof GainNode>;
     sounds: SoundPack;
     private soundRequest;
+    private pendingSamples;
     resolveScheduledSounds?: ClickerOptions['resolveScheduledSounds'];
     constructor({ audioContext, volume, sounds, resolveScheduledSounds, }: ClickerOptions);
     setSounds(sounds: SoundPack): Promise<void>;

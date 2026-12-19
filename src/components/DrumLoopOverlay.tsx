@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { extend } from '@pixi/react';
 import { Graphics, Rectangle, type FederatedPointerEvent } from 'pixi.js';
 import { crispLine } from '@/lib/crisp-line';

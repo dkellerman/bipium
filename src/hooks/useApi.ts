@@ -4,20 +4,20 @@ import { AudioContext } from 'standardized-audio-context';
 import {
   API_DEFAULT_CONFIG,
   cloneLoopPattern,
-  Clicker,
+  type Clicker,
   createRuntimeApi,
+  getLoopTiming,
   installWindowBpm,
   Metronome,
   resolveDrumLoopSounds,
 } from '@/core/index';
 import type { ApiConfig, RuntimeApi } from '@/types';
-import { buildConfiguredSoundPack } from './useClicker';
-
-function getEffectiveSwing(config: ApiConfig) {
-  if (!config.playSubDivs) return 0;
-  if (config.subDivs % 2 !== 0) return 0;
-  return config.swing;
-}
+import {
+  buildConfiguredSoundPack,
+  createPlayerClicker,
+  needsSoundReload,
+  SOUND_PACKS,
+} from '@/lib/sound-packs';
 
 function getEffectiveLoopRepeats(config: ApiConfig) {
   if (!config.loopMode) return 0;
@@ -36,6 +36,7 @@ export function useApi(onConfigChange?: (config: ApiConfig) => void) {
   const metronomeRef = useRef<Metronome | null>(null);
 
   function applyConfig(next: ApiConfig) {
+    const previous = configRef.current;
     configRef.current = {
       ...next,
       soundUrls: { ...next.soundUrls },
@@ -46,9 +47,11 @@ export function useApi(onConfigChange?: (config: ApiConfig) => void) {
 
     if (clicker) {
       clicker.setVolume(next.volume);
-      void clicker.setSounds(
-        buildConfiguredSoundPack(next.soundPack, next.soundUrls, next.loopMode),
-      );
+      if (needsSoundReload(previous, next)) {
+        void clicker.setSounds(
+          buildConfiguredSoundPack(next.soundPack, next.soundUrls, next.loopMode),
+        );
+      }
 
       if (next.loopMode) {
         clicker.setResolveScheduledSounds(click =>
@@ -61,9 +64,7 @@ export function useApi(onConfigChange?: (config: ApiConfig) => void) {
 
     metronome?.update({
       bpm: next.bpm,
-      beats: next.beats,
-      subDivs: next.playSubDivs ? next.subDivs : 1,
-      swing: getEffectiveSwing(next),
+      ...getLoopTiming(next),
       maxBars: getEffectiveLoopRepeats(next),
     });
 
@@ -85,23 +86,13 @@ export function useApi(onConfigChange?: (config: ApiConfig) => void) {
       void audioContext.resume().catch(() => undefined);
     };
     window.addEventListener('bipium:unlock-audio', unlock);
-    const clicker = new Clicker({
-      audioContext: audioContext as any,
-      volume: configRef.current.volume,
-      sounds: buildConfiguredSoundPack(
-        configRef.current.soundPack,
-        configRef.current.soundUrls,
-        configRef.current.loopMode,
-      ),
-    });
+    const clicker = createPlayerClicker(audioContext, configRef.current);
     clickerRef.current = clicker;
     const metronome = new Metronome({
       timerFn: () => audioContext.currentTime,
       clicker,
       bpm: configRef.current.bpm,
-      beats: configRef.current.beats,
-      subDivs: configRef.current.playSubDivs ? configRef.current.subDivs : 1,
-      swing: getEffectiveSwing(configRef.current),
+      ...getLoopTiming(configRef.current),
       maxBars: getEffectiveLoopRepeats(configRef.current),
       onStop: () => {
         startedRef.current = false;
@@ -141,7 +132,7 @@ export function useApi(onConfigChange?: (config: ApiConfig) => void) {
         clickerRef.current?.click();
       },
       now: () => audioContextRef.current?.currentTime ?? 0,
-      getSoundPacks: () => ['defaults', 'drumkit'],
+      getSoundPacks: () => Object.keys(SOUND_PACKS),
       tuner: tunerControls(() => startedRef.current),
     });
 

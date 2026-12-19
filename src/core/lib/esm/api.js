@@ -149,7 +149,7 @@ export function resolveDrumLoopSounds(click, pattern, sounds) {
     }
     return resolved;
 }
-function getLoopTiming(config) {
+export function getLoopTiming(config) {
     return {
         beats: config.beats,
         subDivs: config.playSubDivs ? config.subDivs : 1,

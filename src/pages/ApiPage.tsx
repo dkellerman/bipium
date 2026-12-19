@@ -320,35 +320,6 @@ export default function ApiPage() {
     }
   }
 
-  function runLive() {
-    if (!runtime) {
-      setStatus({ tone: 'error', text: 'Runtime not ready yet.' });
-      return;
-    }
-
-    try {
-      const parsed = readPayload(payload);
-      const validated = runtime.validateConfig(parsed);
-      if (!validated.ok) {
-        setStatus({ tone: 'error', text: validationError(validated) });
-        return;
-      }
-
-      const config = runtime.setConfig(validated.value);
-      runtime.start();
-      setLiveStarted(runtime.isStarted());
-      setStatus({
-        tone: 'ok',
-        text: `Started ${config.loopMode ? 'loop' : 'metronome'} at ${config.bpm} BPM, ${config.beats} beats, sub ${config.playSubDivs ? config.subDivs : 1}, ${config.loopRepeats > 0 ? `${config.loopRepeats} loops` : 'forever'}.`,
-      });
-    } catch (error) {
-      setStatus({
-        tone: 'error',
-        text: error instanceof Error ? error.message : 'Could not start runtime.',
-      });
-    }
-  }
-
   function toggleStartStopLive() {
     if (!runtime) {
       setStatus({ tone: 'error', text: 'Runtime not ready yet.' });
