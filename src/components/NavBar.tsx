@@ -1,10 +1,9 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
-import type { ReactNode } from 'react';
 import type { WithChildrenProps } from '@/types';
 
-export const NavBar = ({ children, edge }: WithChildrenProps & { edge?: ReactNode }) => (
+export const NavBar = ({ children }: WithChildrenProps) => (
   <nav
     data-navbar
     className={cn(
@@ -32,6 +31,5 @@ export const NavBar = ({ children, edge }: WithChildrenProps & { edge?: ReactNod
       </h1>
       {children}
     </div>
-    {edge}
   </nav>
 );

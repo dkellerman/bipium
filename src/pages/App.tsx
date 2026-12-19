@@ -29,7 +29,6 @@ import { DefaultVisualizer } from '@/components/DefaultVisualizer';
 import { DrumLoopView } from '@/components/DrumLoopView';
 import { NavBar } from '@/components/NavBar';
 import { SettingsDrawer } from '@/components/SettingsDrawer';
-import { BeatGlow } from '@/components/BeatGlow';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { AppProvider } from '@/AppContext';
@@ -673,7 +672,7 @@ function App() {
           'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-[0_2px_8px_rgba(0,0,0,0.08)]',
         )}
       >
-        <NavBar edge={<BeatGlow />}>
+        <NavBar>
           <Button
             type="button"
             variant="ghost"
