@@ -201,6 +201,6 @@ is acted on only above 0.5 confidence; otherwise that setting stays as it is.
 
 - No pull requests. Push authorized, completed work directly to master and deploy.
 - Preserve unrelated local changes; use the existing worktree.
-- Check light and dark mode for UI changes. The machine theme was retired (2026-10-07,
-  archived in `archive/machine-theme/`, not built or used); don't bring it back unasked.
+- Check light and dark mode for UI changes. The machine theme was retired on 2026-10-07.
+  Don't bring it back unasked.
 - On this machine plain `cat` may colorize; use `sed -n` or `/bin/cat` to read files.
