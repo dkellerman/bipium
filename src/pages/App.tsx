@@ -187,9 +187,9 @@ function App() {
   );
   const [drumPatternDirty, setDrumPatternDirty] = useState(false);
   const isRenderedDrumLoop = renderedVisualizerMode === 'drumLoop';
-  const frameInset = isRenderedDrumLoop ? 3 : 7; // border and padding on each side
-  const visualizerWidth = Math.max(272, Math.min(480, viewportWidth) - 16 - 2 * frameInset);
-  const visualizerHeight = 138 - 2 * frameInset;
+  // The frame has 8px outer margins and a 1px border. The canvas fills its interior.
+  const visualizerWidth = Math.min(480, viewportWidth) - 18;
+  const visualizerHeight = 136;
   const drumLoopHorizontalLines = useMemo(
     () =>
       DRUM_LOOP_LANES.slice(1).map(
@@ -699,70 +699,67 @@ function App() {
             className={cn('my-2 w-[calc(100%-16px)]', index > 0 && '-mt-px')}
             key={`v-${index}`}
           >
-            <CardContent className="p-0" style={{ padding: frameInset - 1 }}>
-              <div
-                className={cn('relative flex w-full justify-center leading-none')}
-                style={{ width: visualizerWidth, height: visualizerHeight }}
+            <div
+              className="relative leading-none"
+              style={{ width: visualizerWidth, height: visualizerHeight }}
+            >
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className={cn(
+                  floatingVisualizerButtonClass,
+                  'right-1.5 top-1.5 translate-x-1/4 -translate-y-1/4',
+                )}
+                title={
+                  renderedVisualizerMode === 'drumLoop'
+                    ? 'Switch to standard visualizer'
+                    : 'Switch to drum loop mode'
+                }
+                aria-label={
+                  renderedVisualizerMode === 'drumLoop'
+                    ? 'Switch to standard visualizer'
+                    : 'Switch to drum loop mode'
+                }
+                aria-pressed={renderedVisualizerMode === 'drumLoop'}
+                onClick={() => {
+                  toggleVisualizerMode();
+                }}
               >
+                <Drum className="size-5" />
+              </Button>
+              {isRenderedDrumLoop ? (
                 <Button
                   type="button"
                   variant="outline"
                   size="icon"
                   className={cn(
                     floatingVisualizerButtonClass,
-                    'translate-x-1/4 -translate-y-1/4',
-                    isRenderedDrumLoop ? 'right-1 top-1' : 'right-0 top-0',
+                    'bottom-1.5 right-1.5 translate-x-1/4 translate-y-3/4',
                   )}
-                  title={
-                    renderedVisualizerMode === 'drumLoop'
-                      ? 'Switch to standard visualizer'
-                      : 'Switch to drum loop mode'
-                  }
-                  aria-label={
-                    renderedVisualizerMode === 'drumLoop'
-                      ? 'Switch to standard visualizer'
-                      : 'Switch to drum loop mode'
-                  }
-                  aria-pressed={renderedVisualizerMode === 'drumLoop'}
-                  onClick={() => {
-                    toggleVisualizerMode();
-                  }}
+                  title="Clear drum loop"
+                  aria-label="Clear drum loop"
+                  aria-pressed
+                  onClick={clearDrumLoopPattern}
                 >
-                  <Drum className="size-5" />
+                  <Eraser className="size-5" />
                 </Button>
-                {isRenderedDrumLoop ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    className={cn(
-                      floatingVisualizerButtonClass,
-                      'bottom-1 right-1 translate-x-1/4 translate-y-3/4',
-                    )}
-                    title="Clear drum loop"
-                    aria-label="Clear drum loop"
-                    aria-pressed
-                    onClick={clearDrumLoopPattern}
-                  >
-                    <Eraser className="size-5" />
-                  </Button>
-                ) : null}
-                <div className="h-full w-full overflow-hidden bg-black">
-                  <DefaultVisualizer
-                    id={id}
-                    metronome={metronome}
-                    width={visualizerWidth}
-                    height={visualizerHeight}
-                    showCount={!isRenderedDrumLoop}
-                    showClicks={!isRenderedDrumLoop}
-                    horizontalLines={isRenderedDrumLoop ? drumLoopHorizontalLines : []}
-                    drumLoopPattern={isRenderedDrumLoop ? drumPattern : undefined}
-                    onToggleDrumStep={isRenderedDrumLoop ? toggleDrumLoopStep : undefined}
-                  />
-                  <DrumLoopView height={visualizerHeight} visible={isRenderedDrumLoop} />
-                </div>
+              ) : null}
+              <div className="h-full w-full overflow-hidden bg-black">
+                <DefaultVisualizer
+                  id={id}
+                  metronome={metronome}
+                  width={visualizerWidth}
+                  height={visualizerHeight}
+                  showCount={!isRenderedDrumLoop}
+                  showClicks={!isRenderedDrumLoop}
+                  horizontalLines={isRenderedDrumLoop ? drumLoopHorizontalLines : []}
+                  drumLoopPattern={isRenderedDrumLoop ? drumPattern : undefined}
+                  onToggleDrumStep={isRenderedDrumLoop ? toggleDrumLoopStep : undefined}
+                />
+                <DrumLoopView height={visualizerHeight} visible={isRenderedDrumLoop} />
               </div>
-            </CardContent>
+            </div>
           </Card>
         ))}
 
