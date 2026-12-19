@@ -26,23 +26,16 @@ A metronome web app. https://bipium.com
 - React, Typescript, Tailwind, Shadcn
 - PIXI.js for visualizer, to allow GPU rendering
 - Metronome implementation inspired by https://github.com/cwilso/metronome
-- Vite for app and core distribution builds, deployed to GPT Sites
+- Vite for app and core distribution builds, deployed as a Cloudflare Worker
 - microsecond time syncing via AudioContext
 
 The `src/core` directory contains an app-independent metronome implementation with no library dependencies.
 
-## Experimental GPT Sites copy
+## Development
 
-This branch preserves the current interface, `window.bpm`,
-all 21 native WebMCP tools, URL configuration, and the standalone core library.
-The Listen control uses browser speech recognition. The previous
-OpenAI request flow and Vercel model endpoint are removed. No reCAPTCHA or app login
-is present; the original Vercel deployment is separate.
-
-- `pnpm dev` serves the client. For full local voice requests, build and run the Worker.
-- `pnpm build` builds the client and the Sites Worker.
-- `pnpm test`, `pnpm typecheck`, and `pnpm test:server` verify controls, API, and routing.
-- Production analytics is not loaded in this experimental copy.
+- `pnpm dev` starts the app and serves `/api/voice` locally.
+- `pnpm build` builds the client and server.
+- `pnpm test`, `pnpm typecheck`, and `pnpm test:server` check the app, types, and server routes.
 
 ### Voice and Jev
 
@@ -99,7 +92,7 @@ term, with the text Jev reads for each. Each phrase is embedded at request time 
 most similar entries go into Jev's prompt as examples; the most similar styles are what
 the style question offers. Rebuild with `node scripts/build-embeddings.mjs` after changing
 the styles, the corpus or the glossary. The server needs `OPENROUTER_API_KEY` (in
-`.env.local` locally, and as a site setting in production); without it voice says so and
+`.env.local` locally, and as a Worker secret in production); without it voice says so and
 changes nothing.
 
 `data/reference-patterns.sqlite` is the research corpus (673 references with source URLs,
